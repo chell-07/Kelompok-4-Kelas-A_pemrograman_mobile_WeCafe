@@ -1,4 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' show ClientException;
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../core/advance_dart.dart';
+import '../core/models/cafe_account.dart';
+import '../core/providers/backend_providers.dart';
+import '../core/repositories/cafe_auth_repository.dart';
 import 'app_theme.dart';
 import 'preview/customer_preview_views.dart';
 import 'preview/preview_models.dart';
@@ -8,20 +18,18 @@ import 'widgets/widgets.dart';
 
 export 'preview/preview_models.dart';
 
-/// Clean, production-style interactive WeCafe application flow across
-/// Pengunjung (NoTable & HaveTable), Cashier Mode (`kasir@gmail.com` / `kasir123`)
-/// + Daily Total (Lihat Cepat), and Kitchen Mode (`dapur@gmail.com` / `dapur123`).
+/// Interactive WeCafe preview flow across customer and staff screens.
 ///
 /// Developer preview controls (screen switcher & state simulator) stay hidden
 /// until the user long-presses the `WeCafe` logo in the header.
-class UiPreviewGallery extends StatefulWidget {
+class UiPreviewGallery extends ConsumerStatefulWidget {
   const UiPreviewGallery({super.key});
 
   @override
-  State<UiPreviewGallery> createState() => _UiPreviewGalleryState();
+  ConsumerState<UiPreviewGallery> createState() => _UiPreviewGalleryState();
 }
 
-class _UiPreviewGalleryState extends State<UiPreviewGallery> {
+class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
   PreviewScreenTarget _selectedTarget = PreviewScreenTarget.splash;
   PreviewViewState _selectedState = PreviewViewState.normal;
 
@@ -31,29 +39,72 @@ class _UiPreviewGalleryState extends State<UiPreviewGallery> {
   String? _loggedInEmail;
   String _selectedCategory = PreviewDummyData.categories.first;
   String _searchQuery = '';
-  late List<PreviewCartItem> _cart =
-      List<PreviewCartItem>.from(PreviewDummyData.initialCartItems);
+  late List<PreviewCartItem> _cart = List<PreviewCartItem>.from(
+    PreviewDummyData.initialCartItems,
+  );
   String _selectedPaymentMethod = 'Qris';
-  late List<PreviewOrderModel> _orders =
-      List<PreviewOrderModel>.from(PreviewDummyData.orders);
+  late List<PreviewOrderModel> _orders = List<PreviewOrderModel>.from(
+    PreviewDummyData.orders,
+  );
   late String _activeCustomerOrderId = PreviewDummyData.orders.first.id;
   late String _activeCashierOrderId = PreviewDummyData.orders.first.id;
 
   int get _cartTotalCount =>
       _cart.fold<int>(0, (sum, item) => sum + item.quantity);
 
-  int get _cartTotalPrice =>
-      _cart.fold<int>(0, (sum, item) => sum + (item.menu.price * item.quantity));
+  int get _cartTotalPrice => _cart.fold<int>(
+    0,
+    (sum, item) => sum + (item.menu.price * item.quantity),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_restoreSession());
+    });
+  }
+
+  Future<void> _restoreSession() async {
+    try {
+      final account = await ref
+          .read(cafeAuthRepositoryProvider)
+          .currentAccount();
+      if (account != null && mounted) {
+        _completeAuthentication(account);
+      }
+    } on AuthException catch (error) {
+      if (mounted) {
+        _showFeedback(
+          CafeAuthRepository.messageForAuthException(error, registering: false),
+        );
+      }
+    } on ClientException {
+      if (mounted) _showFeedback('Tidak dapat memuat sesi. Periksa koneksi.');
+    } on TimeoutException {
+      if (mounted) _showFeedback('Server tidak merespons. Coba lagi nanti.');
+    } on PostgrestException catch (error) {
+      if (mounted) {
+        _showFeedback('Gagal memuat profil akun: ${error.message}');
+      }
+    } on FormatException catch (error) {
+      if (mounted) _showFeedback(error.message);
+    } on AccountProfileNotFoundException {
+      if (mounted) {
+        _showFeedback('Profil akun tidak dapat dibuat. Hubungi administrator.');
+      }
+    }
+  }
 
   PreviewOrderModel get _activeCustomerOrder => _orders.firstWhere(
-        (order) => order.id == _activeCustomerOrderId,
-        orElse: () => _orders.first,
-      );
+    (order) => order.id == _activeCustomerOrderId,
+    orElse: () => _orders.first,
+  );
 
   PreviewOrderModel get _activeCashierOrder => _orders.firstWhere(
-        (order) => order.id == _activeCashierOrderId,
-        orElse: () => _orders.first,
-      );
+    (order) => order.id == _activeCashierOrderId,
+    orElse: () => _orders.first,
+  );
 
   void _showFeedback(String message) {
     final messenger = ScaffoldMessenger.maybeOf(context);
@@ -79,17 +130,96 @@ class _UiPreviewGalleryState extends State<UiPreviewGallery> {
     return '$hh:$mm';
   }
 
-  PreviewAuthResult _handleAuthenticate(String email, String password) {
-    final result = PreviewTestAccounts.authenticate(
-      rawEmail: email,
-      rawPassword: password,
-    );
-    if (!result.isSuccess) return result;
+  Future<PreviewAuthResult> _handleAuthenticate(
+    String email,
+    String password,
+  ) async {
+    try {
+      final account = await ref
+          .read(cafeAuthRepositoryProvider)
+          .signIn(email: email, password: password);
+      return _completeAuthentication(account);
+    } on AuthException catch (error) {
+      return PreviewAuthResult.failure(
+        CafeAuthRepository.messageForAuthException(error, registering: false),
+      );
+    } on ClientException {
+      return const PreviewAuthResult.failure(
+        'Tidak dapat terhubung. Periksa koneksi internet lalu coba lagi.',
+      );
+    } on TimeoutException {
+      return const PreviewAuthResult.failure(
+        'Server tidak merespons. Coba lagi sebentar lagi.',
+      );
+    } on PostgrestException catch (error) {
+      return PreviewAuthResult.failure(
+        'Gagal memuat profil akun: ${error.message}',
+      );
+    } on FormatException catch (error) {
+      return PreviewAuthResult.failure(error.message);
+    } on AccountProfileNotFoundException {
+      return const PreviewAuthResult.failure(
+        'Profil akun tidak ditemukan. Hubungi administrator.',
+      );
+    }
+  }
 
+  Future<PreviewAuthResult> _handleRegistration(
+    String username,
+    String email,
+    String password,
+  ) async {
+    try {
+      final account = await ref
+          .read(cafeAuthRepositoryProvider)
+          .registerCustomer(
+            username: username,
+            email: email,
+            password: password,
+          );
+      if (account == null) {
+        _showFeedback(
+          'Akun dibuat. Periksa email untuk konfirmasi, lalu login.',
+        );
+        return PreviewAuthResult.confirmationRequired(
+          email: email.trim().toLowerCase(),
+        );
+      }
+      return _completeAuthentication(account);
+    } on AuthException catch (error) {
+      return PreviewAuthResult.failure(
+        CafeAuthRepository.messageForAuthException(error, registering: true),
+      );
+    } on ClientException {
+      return const PreviewAuthResult.failure(
+        'Tidak dapat terhubung. Periksa koneksi internet lalu coba lagi.',
+      );
+    } on TimeoutException {
+      return const PreviewAuthResult.failure(
+        'Server tidak merespons. Coba lagi sebentar lagi.',
+      );
+    } on PostgrestException catch (error) {
+      return PreviewAuthResult.failure(
+        'Gagal membuat atau memuat profil akun: ${error.message}',
+      );
+    } on FormatException catch (error) {
+      return PreviewAuthResult.failure(error.message);
+    } on AccountProfileNotFoundException {
+      return const PreviewAuthResult.failure(
+        'Profil akun tidak ditemukan. Hubungi administrator.',
+      );
+    }
+  }
+
+  PreviewAuthResult _completeAuthentication(CafeAccount account) {
+    final role = switch (account.role) {
+      UserRole.customer => PreviewUserRole.customer,
+      UserRole.admin => PreviewUserRole.kitchen,
+    };
     setState(() {
-      _activeRole = result.role;
-      _loggedInEmail = result.email;
-      switch (result.role) {
+      _activeRole = role;
+      _loggedInEmail = account.email;
+      switch (role) {
         case PreviewUserRole.kitchen:
           _selectedTarget = PreviewScreenTarget.kitchenDashboard;
         case PreviewUserRole.cashier:
@@ -99,7 +229,7 @@ class _UiPreviewGalleryState extends State<UiPreviewGallery> {
       }
     });
 
-    switch (result.role) {
+    switch (role) {
       case PreviewUserRole.kitchen:
         _showFeedback('Selamat datang di Kitchen Mode');
       case PreviewUserRole.cashier:
@@ -111,10 +241,19 @@ class _UiPreviewGalleryState extends State<UiPreviewGallery> {
               : 'Berhasil masuk • Meja #$_tableNumber',
         );
     }
-    return result;
+    return PreviewAuthResult.success(role: role, email: account.email ?? '');
   }
 
-  void _logoutToEntry() {
+  Future<void> _logoutToEntry() async {
+    try {
+      await ref.read(cafeAuthRepositoryProvider).signOut();
+    } on AuthException catch (error) {
+      _showFeedback('Gagal keluar: ${error.message}');
+      return;
+    } on ClientException {
+      _showFeedback('Gagal keluar karena koneksi internet terputus.');
+      return;
+    }
     setState(() {
       _activeRole = PreviewUserRole.customer;
       _loggedInEmail = null;
@@ -205,8 +344,7 @@ class _UiPreviewGalleryState extends State<UiPreviewGallery> {
       return;
     }
     final table = _tableNumber ?? 23;
-    final stamp =
-        DateTime.now().millisecondsSinceEpoch.toString().substring(7);
+    final stamp = DateTime.now().millisecondsSinceEpoch.toString().substring(7);
     final newOrderId = 'ord-${table.toString().padLeft(2, '0')}$stamp';
 
     final newOrder = PreviewOrderModel(
@@ -418,9 +556,7 @@ class _UiPreviewGalleryState extends State<UiPreviewGallery> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: _buildCurrentScreen(),
-      ),
+      body: SafeArea(child: _buildCurrentScreen()),
     );
   }
 
@@ -516,6 +652,7 @@ class _UiPreviewGalleryState extends State<UiPreviewGallery> {
           currentEmail: _loggedInEmail,
           currentRole: _activeRole,
           onAuthenticate: _handleAuthenticate,
+          onRegister: _handleRegistration,
           onBackToEntry: () => _navigateTo(PreviewScreenTarget.qrEntry),
           onRetryOffline: () =>
               setState(() => _selectedState = PreviewViewState.normal),
@@ -740,13 +877,11 @@ class _StatePreviewWrapper extends StatelessWidget {
     final badgeMode = switch (target) {
       PreviewScreenTarget.cashierDashboard ||
       PreviewScreenTarget.cashierOrderDetail ||
-      PreviewScreenTarget.cashierDailyTotal =>
-        WeCafeHeaderBadgeMode.cashier,
+      PreviewScreenTarget.cashierDailyTotal => WeCafeHeaderBadgeMode.cashier,
       PreviewScreenTarget.kitchenDashboard => WeCafeHeaderBadgeMode.kitchen,
       PreviewScreenTarget.splash ||
       PreviewScreenTarget.qrEntry ||
-      PreviewScreenTarget.auth =>
-        WeCafeHeaderBadgeMode.none,
+      PreviewScreenTarget.auth => WeCafeHeaderBadgeMode.none,
       _ => WeCafeHeaderBadgeMode.table,
     };
 
@@ -795,8 +930,7 @@ class _DesignSystemCatalog extends StatelessWidget {
         ],
         const _SectionHeader(
           title: '1. WeCafe Blush-Rose Palette',
-          subtitle:
-              'Blush #FDEAEB bg, Blush Card #FDE0E5 / #FFB9C5, CTA #FFA8B8, Rose #E85D75',
+          subtitle: 'Blush #FDEAEB bg, Blush Card #FDE0E5 / #FFB9C5, CTA #FFA8B8, Rose #E85D75',
         ),
         const SizedBox(height: AppSpacing.md),
         const Wrap(
@@ -840,8 +974,7 @@ class _DesignSystemCatalog extends StatelessWidget {
         const SizedBox(height: AppSpacing.xl),
         const _SectionHeader(
           title: '2. Order Status Badges (4 Lifecycle States)',
-          subtitle:
-              'pending (Orange), preparing (Blue), served (Indigo), paid (Green)',
+          subtitle: 'pending (Orange), preparing (Blue), served (Indigo), paid (Green)',
         ),
         const SizedBox(height: AppSpacing.md),
         Card(
@@ -882,7 +1015,8 @@ class _DesignSystemCatalog extends StatelessWidget {
         const SizedBox(height: AppSpacing.xl),
         const _SectionHeader(
           title: '3. CurrencyText & Pill Controls',
-          subtitle: 'Tabular Rupiah formatting, CTA pills, and grey pill inputs',
+          subtitle:
+              'Tabular Rupiah formatting, CTA pills, and grey pill inputs',
         ),
         const SizedBox(height: AppSpacing.md),
         Card(
@@ -915,7 +1049,8 @@ class _DesignSystemCatalog extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 OutlinedButton(
-                  onPressed: () => onTriggerCallback("Haven't Got a table yet?"),
+                  onPressed: () =>
+                      onTriggerCallback("Haven't Got a table yet?"),
                   child: const Text("Haven't Got a table yet?"),
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -981,10 +1116,7 @@ class _DesignSystemCatalog extends StatelessWidget {
 }
 
 class _SectionHeader extends StatelessWidget {
-  const _SectionHeader({
-    required this.title,
-    required this.subtitle,
-  });
+  const _SectionHeader({required this.title, required this.subtitle});
 
   final String title;
   final String subtitle;

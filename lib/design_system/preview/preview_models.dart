@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../app_theme.dart';
 
 /// Active actor role inside the interactive UI/UX test preview.
@@ -56,84 +57,29 @@ abstract final class PreviewCafeLocation {
       'https://images.unsplash.com/photo-1554118811-1e0d58224f24?auto=format&fit=crop&w=900&q=80';
 }
 
-/// Result of authenticating an email/password in preview testing mode.
+/// Result returned by the shared login and sign-up form callbacks.
 @immutable
 class PreviewAuthResult {
-  const PreviewAuthResult.success({
-    required this.role,
-    required this.email,
-  }) : errorMessage = null;
+  const PreviewAuthResult.success({required this.role, required this.email})
+    : errorMessage = null,
+      confirmationRequired = false;
+
+  const PreviewAuthResult.confirmationRequired({required this.email})
+    : role = PreviewUserRole.customer,
+      errorMessage = null,
+      confirmationRequired = true;
 
   const PreviewAuthResult.failure(this.errorMessage)
-      : role = PreviewUserRole.customer,
-        email = '';
+    : role = PreviewUserRole.customer,
+      email = '',
+      confirmationRequired = false;
 
   final PreviewUserRole role;
   final String email;
   final String? errorMessage;
+  final bool confirmationRequired;
 
   bool get isSuccess => errorMessage == null;
-}
-
-/// Hardcoded test credentials requested for multi-actor UI/UX testing.
-abstract final class PreviewTestAccounts {
-  static const String kitchenEmail = 'dapur@gmail.com';
-  static const String kitchenPassword = 'dapur123';
-
-  static const String cashierEmail = 'kasir@gmail.com';
-  static const String cashierPassword = 'kasir123';
-
-  static const String guestSampleEmail = 'pengunjung@gmail.com';
-  static const String guestSamplePassword = 'user123';
-
-  static PreviewAuthResult authenticate({
-    required String rawEmail,
-    required String rawPassword,
-  }) {
-    final email = rawEmail.trim().toLowerCase();
-    final password = rawPassword.trim();
-
-    if (email.isEmpty || !email.contains('@')) {
-      return const PreviewAuthResult.failure(
-        'Masukkan alamat email yang valid.',
-      );
-    }
-    if (password.isEmpty) {
-      return const PreviewAuthResult.failure(
-        'Password tidak boleh kosong.',
-      );
-    }
-
-    if (email == kitchenEmail) {
-      if (password == kitchenPassword) {
-        return PreviewAuthResult.success(
-          role: PreviewUserRole.kitchen,
-          email: email,
-        );
-      }
-      return const PreviewAuthResult.failure(
-        'Password salah untuk akun dapur.',
-      );
-    }
-
-    if (email == cashierEmail) {
-      if (password == cashierPassword) {
-        return PreviewAuthResult.success(
-          role: PreviewUserRole.cashier,
-          email: email,
-        );
-      }
-      return const PreviewAuthResult.failure(
-        'Password salah untuk akun kasir.',
-      );
-    }
-
-    // Any other email acts as a regular visitor (no elevated cashier/kitchen access).
-    return PreviewAuthResult.success(
-      role: PreviewUserRole.customer,
-      email: email,
-    );
-  }
 }
 
 /// Preview-only immutable menu item model.
@@ -203,9 +149,7 @@ class PreviewOrderItem {
   final String notes;
   final bool isKitchenDone;
 
-  PreviewOrderItem copyWith({
-    bool? isKitchenDone,
-  }) {
+  PreviewOrderItem copyWith({bool? isKitchenDone}) {
     return PreviewOrderItem(
       id: id,
       menuName: menuName,
@@ -298,8 +242,7 @@ abstract final class PreviewDummyData {
       name: 'Italian Pasta Carbonara',
       category: 'Main Course',
       price: 45000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1612874742237-6526221588e3?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1612874742237-6526221588e3?auto=format&fit=crop&w=400&q=80',
       icon: Icons.dinner_dining_rounded,
       swatchColor: Color(0xFFFFF1E6),
     ),
@@ -308,8 +251,7 @@ abstract final class PreviewDummyData {
       name: 'MacNCheese w Katsu',
       category: 'Main Course',
       price: 50000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1543339494-b4cd4f7ba686?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1543339494-b4cd4f7ba686?auto=format&fit=crop&w=400&q=80',
       icon: Icons.rice_bowl_rounded,
       swatchColor: Color(0xFFFFF4D6),
     ),
@@ -318,8 +260,7 @@ abstract final class PreviewDummyData {
       name: 'Jakarta Fried Rice',
       category: 'Main Course',
       price: 40000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1603133872878-684f208fb84b?auto=format&fit=crop&w=400&q=80',
       icon: Icons.set_meal_rounded,
       swatchColor: Color(0xFFFFE8DF),
     ),
@@ -328,8 +269,7 @@ abstract final class PreviewDummyData {
       name: 'Tenderloin Steak',
       category: 'Main Course',
       price: 60000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1600891964092-4316c288032e?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1600891964092-4316c288032e?auto=format&fit=crop&w=400&q=80',
       icon: Icons.lunch_dining_rounded,
       swatchColor: Color(0xFFFDE4E8),
     ),
@@ -338,8 +278,7 @@ abstract final class PreviewDummyData {
       name: 'Miso Ramen',
       category: 'Main Course',
       price: 45000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1569718212165-3a8278d5f624?auto=format&fit=crop&w=400&q=80',
       icon: Icons.ramen_dining_rounded,
       swatchColor: Color(0xFFFFF0DB),
     ),
@@ -348,8 +287,7 @@ abstract final class PreviewDummyData {
       name: 'Kimbap',
       category: 'Main Course',
       price: 40000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1579871494447-9811cf80d66c?auto=format&fit=crop&w=400&q=80',
       icon: Icons.bento_rounded,
       swatchColor: Color(0xFFEAF7EE),
     ),
@@ -360,8 +298,7 @@ abstract final class PreviewDummyData {
       name: 'Authentic Matcha',
       category: 'Drink',
       price: 40000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1515823064-d6e0c04616a7?auto=format&fit=crop&w=400&q=80',
       icon: Icons.local_cafe_rounded,
       swatchColor: Color(0xFFE5F4E8),
     ),
@@ -370,8 +307,7 @@ abstract final class PreviewDummyData {
       name: 'Thai Tea',
       category: 'Drink',
       price: 30000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=400&q=80',
       icon: Icons.local_drink_rounded,
       swatchColor: Color(0xFFFFEBDC),
     ),
@@ -380,8 +316,7 @@ abstract final class PreviewDummyData {
       name: 'Cappucino',
       category: 'Drink',
       price: 40000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1572442388796-11668a67e53d?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1572442388796-11668a67e53d?auto=format&fit=crop&w=400&q=80',
       icon: Icons.coffee_rounded,
       swatchColor: Color(0xFFF4EAE1),
     ),
@@ -390,8 +325,7 @@ abstract final class PreviewDummyData {
       name: 'Caramel Macchiato',
       category: 'Drink',
       price: 45000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=400&q=80',
       icon: Icons.coffee_maker_rounded,
       swatchColor: Color(0xFFF6ECE2),
     ),
@@ -400,8 +334,7 @@ abstract final class PreviewDummyData {
       name: 'Cookies N Cream',
       category: 'Drink',
       price: 40000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=400&q=80',
       icon: Icons.icecream_rounded,
       swatchColor: Color(0xFFECEFF4),
     ),
@@ -410,8 +343,7 @@ abstract final class PreviewDummyData {
       name: 'Red Velvet Latte',
       category: 'Drink',
       price: 50000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=400&q=80',
       icon: Icons.wine_bar_rounded,
       swatchColor: Color(0xFFFCE3E8),
     ),
@@ -422,8 +354,7 @@ abstract final class PreviewDummyData {
       name: 'Beef Arabic Kebab',
       category: 'Snack',
       price: 40000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1529006557810-274b9b2fc783?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1529006557810-274b9b2fc783?auto=format&fit=crop&w=400&q=80',
       icon: Icons.tapas_rounded,
       swatchColor: Color(0xFFFFECD9),
     ),
@@ -432,8 +363,7 @@ abstract final class PreviewDummyData {
       name: 'Beef Taco',
       category: 'Snack',
       price: 35000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1551504734-5ee1c4a1479b?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1551504734-5ee1c4a1479b?auto=format&fit=crop&w=400&q=80',
       icon: Icons.fastfood_rounded,
       swatchColor: Color(0xFFFFF2D9),
     ),
@@ -442,8 +372,7 @@ abstract final class PreviewDummyData {
       name: 'French Fries',
       category: 'Snack',
       price: 30000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=400&q=80',
       icon: Icons.bakery_dining_rounded,
       swatchColor: Color(0xFFFFF5DB),
     ),
@@ -452,8 +381,7 @@ abstract final class PreviewDummyData {
       name: 'Mix Platter',
       category: 'Snack',
       price: 40000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1541592106381-b31e9677c0e5?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1541592106381-b31e9677c0e5?auto=format&fit=crop&w=400&q=80',
       icon: Icons.brunch_dining_rounded,
       swatchColor: Color(0xFFFCE8DF),
     ),
@@ -462,8 +390,7 @@ abstract final class PreviewDummyData {
       name: 'Tiramisu Cake',
       category: 'Snack',
       price: 40000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1571877227200-a0d98ea607e9?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1571877227200-a0d98ea607e9?auto=format&fit=crop&w=400&q=80',
       icon: Icons.cake_rounded,
       swatchColor: Color(0xFFF3EAE3),
     ),
@@ -472,8 +399,7 @@ abstract final class PreviewDummyData {
       name: 'Lemon Cheesecake',
       category: 'Snack',
       price: 45000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1533134242443-d4fd215305ad?auto=format&fit=crop&w=400&q=80',
       icon: Icons.pie_chart_rounded,
       swatchColor: Color(0xFFFFF7D9),
     ),
@@ -484,8 +410,7 @@ abstract final class PreviewDummyData {
       name: 'WeCafe Spicy Ramen',
       category: 'Our Signature',
       price: 50000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1557872943-16a5ac26437e?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1557872943-16a5ac26437e?auto=format&fit=crop&w=400&q=80',
       icon: Icons.ramen_dining_rounded,
       swatchColor: Color(0xFFFDE4E6),
     ),
@@ -494,8 +419,7 @@ abstract final class PreviewDummyData {
       name: 'WeCafe Almond Milktea',
       category: 'Our Signature',
       price: 30000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1558857563-b371033873b8?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1558857563-b371033873b8?auto=format&fit=crop&w=400&q=80',
       icon: Icons.emoji_food_beverage_rounded,
       swatchColor: Color(0xFFF7ECE1),
     ),
@@ -504,8 +428,7 @@ abstract final class PreviewDummyData {
       name: 'WeCafe Taro Milktea',
       category: 'Our Signature',
       price: 35000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1563805042-7684c019e1cb?auto=format&fit=crop&w=400&q=80',
       icon: Icons.local_bar_rounded,
       swatchColor: Color(0xFFF0E7FA),
     ),
@@ -514,8 +437,7 @@ abstract final class PreviewDummyData {
       name: 'WeCafe Special Salmon',
       category: 'Our Signature',
       price: 55000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1467003909585-2f8a72700288?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1467003909585-2f8a72700288?auto=format&fit=crop&w=400&q=80',
       icon: Icons.restaurant_menu_rounded,
       swatchColor: Color(0xFFFFE8DF),
     ),
@@ -524,8 +446,7 @@ abstract final class PreviewDummyData {
       name: 'WeCafe Pumpkin Soup',
       category: 'Our Signature',
       price: 50000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1476718406336-bb5a9690ee2a?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1476718406336-bb5a9690ee2a?auto=format&fit=crop&w=400&q=80',
       icon: Icons.soup_kitchen_rounded,
       swatchColor: Color(0xFFFFEED9),
     ),
@@ -534,8 +455,7 @@ abstract final class PreviewDummyData {
       name: 'WeCafe Gyoza',
       category: 'Our Signature',
       price: 50000,
-      imageUrl:
-          'https://images.unsplash.com/photo-1496116218417-1a781b1c416c?auto=format&fit=crop&w=400&q=80',
+      imageUrl: 'https://images.unsplash.com/photo-1496116218417-1a781b1c416c?auto=format&fit=crop&w=400&q=80',
       icon: Icons.kebab_dining_rounded,
       swatchColor: Color(0xFFFAF0E1),
     ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../app_theme.dart';
 import '../widgets/widgets.dart';
 import 'preview_models.dart';
@@ -170,10 +171,7 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
                         gradient: const LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: <Color>[
-                            Color(0xFF1F242D),
-                            Color(0xFF2D3442),
-                          ],
+                          colors: <Color>[Color(0xFF1F242D), Color(0xFF2D3442)],
                         ),
                         borderRadius: BorderRadius.circular(AppRadius.xl),
                       ),
@@ -194,7 +192,9 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
                               Container(
                                 padding: const EdgeInsets.all(14),
                                 decoration: BoxDecoration(
-                                  color: AppColors.white.withValues(alpha: 0.10),
+                                  color: AppColors.white.withValues(
+                                    alpha: 0.10,
+                                  ),
                                   shape: BoxShape.circle,
                                 ),
                                 child: const Icon(
@@ -211,8 +211,9 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
                                 ),
                                 decoration: BoxDecoration(
                                   color: AppColors.rosePrimary,
-                                  borderRadius:
-                                      BorderRadius.circular(AppRadius.pill),
+                                  borderRadius: BorderRadius.circular(
+                                    AppRadius.pill,
+                                  ),
                                 ),
                                 child: const Text(
                                   'Ketuk kamera • Scan Meja #23',
@@ -287,6 +288,7 @@ class AuthLoginPreview extends StatefulWidget {
     required this.currentEmail,
     required this.currentRole,
     required this.onAuthenticate,
+    required this.onRegister,
     required this.onBackToEntry,
     required this.onRetryOffline,
     this.onLongPressLogo,
@@ -295,8 +297,14 @@ class AuthLoginPreview extends StatefulWidget {
   final bool isOffline;
   final String? currentEmail;
   final PreviewUserRole currentRole;
-  final PreviewAuthResult? Function(String email, String password)
-      onAuthenticate;
+  final Future<PreviewAuthResult> Function(String email, String password)
+  onAuthenticate;
+  final Future<PreviewAuthResult> Function(
+    String username,
+    String email,
+    String password,
+  )
+  onRegister;
   final VoidCallback onBackToEntry;
   final VoidCallback onRetryOffline;
   final VoidCallback? onLongPressLogo;
@@ -306,133 +314,59 @@ class AuthLoginPreview extends StatefulWidget {
 }
 
 class _AuthLoginPreviewState extends State<AuthLoginPreview> {
+  final TextEditingController _usernameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   bool _isRegisterMode = false;
+  bool _isSubmitting = false;
   bool _obscurePassword = true;
   String? _errorText;
 
   @override
   void dispose() {
+    _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
-  void _fillAndClose(BuildContext sheetContext, String email, String password) {
-    Navigator.of(sheetContext).pop();
+  Future<void> _submit() async {
+    if (_isSubmitting) return;
+    final username = _usernameController.text.trim();
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (_isRegisterMode && username.isEmpty) {
+      setState(() => _errorText = 'Masukkan username.');
+      return;
+    }
+    if (email.isEmpty || !email.contains('@')) {
+      setState(() => _errorText = 'Masukkan alamat email yang valid.');
+      return;
+    }
+    if (password.isEmpty) {
+      setState(() => _errorText = 'Masukkan password.');
+      return;
+    }
+
     setState(() {
-      _emailController.text = email;
-      _passwordController.text = password;
+      _isSubmitting = true;
       _errorText = null;
     });
-  }
-
-  void _showDemoAccountsSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      builder: (sheetContext) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.lg,
-            AppSpacing.xl,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Pilih Akun Akses',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.rosePrimaryDark,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Ketuk untuk mengisi otomatis form login.',
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: AppColors.blushSoft,
-                  child: Icon(
-                    Icons.point_of_sale_rounded,
-                    color: AppColors.rosePrimaryDark,
-                  ),
-                ),
-                title: const Text(
-                  'Mode Kasir',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: const Text('kasir@gmail.com • kasir123'),
-                onTap: () => _fillAndClose(
-                  sheetContext,
-                  PreviewTestAccounts.cashierEmail,
-                  PreviewTestAccounts.cashierPassword,
-                ),
-              ),
-              ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: AppColors.blushSoft,
-                  child: Icon(
-                    Icons.soup_kitchen_rounded,
-                    color: AppColors.rosePrimaryDark,
-                  ),
-                ),
-                title: const Text(
-                  'Mode Dapur',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: const Text('dapur@gmail.com • dapur123'),
-                onTap: () => _fillAndClose(
-                  sheetContext,
-                  PreviewTestAccounts.kitchenEmail,
-                  PreviewTestAccounts.kitchenPassword,
-                ),
-              ),
-              ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: AppColors.slate100,
-                  child: Icon(
-                    Icons.person_outline_rounded,
-                    color: AppColors.slate700,
-                  ),
-                ),
-                title: const Text(
-                  'Pengunjung Biasa',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: const Text('pengunjung@gmail.com • user123'),
-                onTap: () => _fillAndClose(
-                  sheetContext,
-                  PreviewTestAccounts.guestSampleEmail,
-                  PreviewTestAccounts.guestSamplePassword,
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  void _submit() {
-    final result = widget.onAuthenticate(
-      _emailController.text,
-      _passwordController.text,
-    );
-    if (result != null && !result.isSuccess) {
-      setState(() => _errorText = result.errorMessage);
-    } else {
-      setState(() => _errorText = null);
+    try {
+      final result = _isRegisterMode
+          ? await widget.onRegister(username, email, password)
+          : await widget.onAuthenticate(email, password);
+      if (!mounted) return;
+      setState(() {
+        _errorText = result.isSuccess ? null : result.errorMessage;
+        if (result.confirmationRequired) {
+          _isRegisterMode = false;
+          _passwordController.clear();
+        }
+      });
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 
@@ -480,7 +414,7 @@ class _AuthLoginPreviewState extends State<AuthLoginPreview> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  _isRegisterMode ? 'Sign Up with Email' : 'Login with Email',
+                  _isRegisterMode ? 'Create Account' : 'Login with Email',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 20,
@@ -489,6 +423,26 @@ class _AuthLoginPreviewState extends State<AuthLoginPreview> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
+                if (_isRegisterMode) ...[
+                  const Padding(
+                    padding: EdgeInsets.only(left: 6, bottom: 4),
+                    child: Text(
+                      'username',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.rosePrimaryDark,
+                      ),
+                    ),
+                  ),
+                  TextField(
+                    controller: _usernameController,
+                    textCapitalization: TextCapitalization.words,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(hintText: 'Nama kamu'),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
                 const Padding(
                   padding: EdgeInsets.only(left: 6, bottom: 4),
                   child: Text(
@@ -503,6 +457,7 @@ class _AuthLoginPreviewState extends State<AuthLoginPreview> {
                 TextField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
+                  textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(
                     hintText: 'email@contoh.com',
                   ),
@@ -522,8 +477,10 @@ class _AuthLoginPreviewState extends State<AuthLoginPreview> {
                 TextField(
                   controller: _passwordController,
                   obscureText: _obscurePassword,
+                  textInputAction: TextInputAction.done,
+                  onSubmitted: (_) => _submit(),
                   decoration: InputDecoration(
-                    hintText: '••••••••',
+                    hintText: 'Masukkan password',
                     suffixIcon: IconButton(
                       onPressed: () {
                         setState(() => _obscurePassword = !_obscurePassword);
@@ -551,8 +508,9 @@ class _AuthLoginPreviewState extends State<AuthLoginPreview> {
                   ),
                 ],
                 const SizedBox(height: AppSpacing.sm),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       _isRegisterMode
@@ -565,14 +523,16 @@ class _AuthLoginPreviewState extends State<AuthLoginPreview> {
                       ),
                     ),
                     GestureDetector(
-                      onTap: () {
-                        setState(() {
-                          _isRegisterMode = !_isRegisterMode;
-                          _errorText = null;
-                        });
-                      },
+                      onTap: _isSubmitting
+                          ? null
+                          : () {
+                              setState(() {
+                                _isRegisterMode = !_isRegisterMode;
+                                _errorText = null;
+                              });
+                            },
                       child: Text(
-                        _isRegisterMode ? 'Login here' : 'Sign in here',
+                        _isRegisterMode ? 'Login here' : 'Sign up here',
                         style: const TextStyle(
                           fontSize: 11.5,
                           fontStyle: FontStyle.italic,
@@ -591,8 +551,14 @@ class _AuthLoginPreviewState extends State<AuthLoginPreview> {
                     width: 140,
                     height: 40,
                     child: ElevatedButton(
-                      onPressed: _submit,
-                      child: const Text('DONE'),
+                      onPressed: _isSubmitting ? null : _submit,
+                      child: Text(
+                        _isSubmitting
+                            ? 'PLEASE WAIT'
+                            : _isRegisterMode
+                            ? 'SIGN UP'
+                            : 'LOGIN',
+                      ),
                     ),
                   ),
                 ),
@@ -603,17 +569,6 @@ class _AuthLoginPreviewState extends State<AuthLoginPreview> {
           TextButton(
             onPressed: widget.onBackToEntry,
             child: const Text('Kembali ke Scan QR'),
-          ),
-          TextButton(
-            onPressed: _showDemoAccountsSheet,
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.textSecondary,
-              textStyle: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            child: const Text('Gunakan akun akses cepat'),
           ),
         ],
       ),
@@ -945,7 +900,8 @@ class MenuCatalogPreview extends StatelessWidget {
       final matchesCategory = normalizedQuery.isNotEmpty
           ? true
           : menu.category == selectedCategory;
-      final matchesQuery = normalizedQuery.isEmpty ||
+      final matchesQuery =
+          normalizedQuery.isEmpty ||
           menu.name.toLowerCase().contains(normalizedQuery) ||
           menu.category.toLowerCase().contains(normalizedQuery);
       return matchesCategory && matchesQuery;
@@ -1027,8 +983,9 @@ class MenuCatalogPreview extends StatelessWidget {
                         category,
                         style: TextStyle(
                           fontSize: 12.5,
-                          fontWeight:
-                              isSelected ? FontWeight.w800 : FontWeight.w700,
+                          fontWeight: isSelected
+                              ? FontWeight.w800
+                              : FontWeight.w700,
                           color: AppColors.rosePrimaryDark,
                         ),
                       ),
@@ -1255,7 +1212,10 @@ class _FigmaMenuCard extends StatelessWidget {
                 )
               else
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: AppColors.blushSoft,
                     borderRadius: BorderRadius.circular(AppRadius.pill),
@@ -1785,10 +1745,12 @@ class PaymentPreview extends StatelessWidget {
                                       Container(
                                         padding: const EdgeInsets.all(14),
                                         decoration: BoxDecoration(
-                                          color: AppColors.white
-                                              .withValues(alpha: 0.12),
-                                          borderRadius:
-                                              BorderRadius.circular(18),
+                                          color: AppColors.white.withValues(
+                                            alpha: 0.12,
+                                          ),
+                                          borderRadius: BorderRadius.circular(
+                                            18,
+                                          ),
                                         ),
                                         child: const Icon(
                                           Icons.qr_code_2_rounded,
@@ -1811,8 +1773,9 @@ class PaymentPreview extends StatelessWidget {
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           fontSize: 11.5,
-                                          color: AppColors.white
-                                              .withValues(alpha: 0.78),
+                                          color: AppColors.white.withValues(
+                                            alpha: 0.78,
+                                          ),
                                         ),
                                       ),
                                     ],
@@ -2061,15 +2024,17 @@ class CustomerOrderStatusPreview extends StatelessWidget {
                                 Container(
                                   height: 6,
                                   margin: EdgeInsets.only(
-                                    right:
-                                        index < stageLabels.length - 1 ? 6 : 0,
+                                    right: index < stageLabels.length - 1
+                                        ? 6
+                                        : 0,
                                   ),
                                   decoration: BoxDecoration(
                                     color: completed
                                         ? AppColors.rosePrimary
                                         : AppColors.blushSoft,
-                                    borderRadius:
-                                        BorderRadius.circular(AppRadius.pill),
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.pill,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(height: 6),
@@ -2167,8 +2132,9 @@ class CustomerOrderStatusPreview extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: AppColors.statusPaidBg,
                             borderRadius: BorderRadius.circular(AppRadius.lg),
-                            border:
-                                Border.all(color: AppColors.statusPaidBorder),
+                            border: Border.all(
+                              color: AppColors.statusPaidBorder,
+                            ),
                           ),
                           child: const Row(
                             children: [

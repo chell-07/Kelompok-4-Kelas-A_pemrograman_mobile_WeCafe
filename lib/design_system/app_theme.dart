@@ -1,11 +1,30 @@
 import 'package:flutter/material.dart';
 
-/// Color tokens for the WeCafe / OZEIS Cafe Minimalist Slate design system.
-///
-/// Grounded in Tailwind Slate + Blue 600 interactive accents, plus semantic
-/// colors for the 4 order lifecycle statuses (`pending`, `preparing`, `served`, `paid`).
+/// Color tokens for the WeCafe Blush-Pink & Rose design system
+/// (matching the Figma screens in `lib/design_system/UIUX/*.png`), while keeping
+/// neutral Slate tokens and semantic colors for the 4 order lifecycle statuses.
 abstract final class AppColors {
-  // Slate Neutral Scale
+  // Figma Blush-Pink & Rose Brand Palette
+  static const Color blushBg = Color(0xFFFDEAEB);
+  static const Color blushSurface = Color(0xFFFFF7F8);
+  static const Color blushSoft = Color(0xFFFFDCE1);
+  static const Color blushCard = Color(0xFFFDE0E5);
+  static const Color blushCardStrong = Color(0xFFFFB9C5);
+  static const Color blushBorder = Color(0xFFF6C6CE);
+  static const Color blushBorderStrong = Color(0xFFEFABB6);
+  static const Color ctaPink = Color(0xFFFFA8B8);
+  static const Color rosePrimary = Color(0xFFFF8598);
+  static const Color rosePrimaryDark = Color(0xFFE85D75);
+  static const Color roseAccentText = Color(0xFFD94A65);
+  static const Color cameraGrey = Color(0xFF9EA3AD);
+  static const Color cameraAlertRed = Color(0xFFF04661);
+  static const Color kitchenPill = Color(0xFFF96B85);
+  static const Color kitchenDone = Color(0xFF1F9D68);
+  static const Color linkBlue = Color(0xFF3B82F6);
+  static const Color loginInputGrey = Color(0xFFC4C8CE);
+  static const Color inputFill = Color(0xFFE5E8EE);
+
+  // Neutral Slate Scale (used by skeletons, neutral copy, and fallbacks)
   static const Color slate50 = Color(0xFFF8FAFC);
   static const Color slate100 = Color(0xFFF1F5F9);
   static const Color slate200 = Color(0xFFE2E8F0);
@@ -18,26 +37,26 @@ abstract final class AppColors {
   static const Color slate900 = Color(0xFF0F172A);
   static const Color white = Color(0xFFFFFFFF);
 
-  // Semantic Surface & Brand Aliases
-  static const Color background = slate50;
+  // Semantic Surface & Brand Aliases (WeCafe Blush-Rose Theme)
+  static const Color background = blushBg;
   static const Color surface = white;
-  static const Color surfaceSubtle = slate100;
-  static const Color border = slate200;
-  static const Color borderStrong = slate300;
-  static const Color primary = slate900;
-  static const Color primaryDark = slate800;
+  static const Color surfaceSubtle = blushSurface;
+  static const Color border = blushBorder;
+  static const Color borderStrong = blushBorderStrong;
+  static const Color primary = rosePrimary;
+  static const Color primaryDark = rosePrimaryDark;
 
   // Typography Aliases
-  static const Color textPrimary = slate900;
-  static const Color textBody = slate700;
+  static const Color textPrimary = slate700;
+  static const Color textBody = slate600;
   static const Color textSecondary = slate500;
   static const Color textMuted = slate400;
 
-  // Interactive Accent (Blue 600)
-  static const Color accent = Color(0xFF2563EB);
-  static const Color accentDark = Color(0xFF1D4ED8);
-  static const Color accentSoft = Color(0xFFDBEAFE);
-  static const Color accentBg = Color(0xFFEFF6FF);
+  // Interactive Accent
+  static const Color accent = rosePrimaryDark;
+  static const Color accentDark = roseAccentText;
+  static const Color accentSoft = blushSoft;
+  static const Color accentBg = blushSurface;
 
   // Error & Offline Feedback
   static const Color error = Color(0xFFDC2626);
@@ -79,12 +98,12 @@ abstract final class AppSpacing {
   static const double xxl = 32;
 }
 
-/// Consistent corner radius tokens.
+/// Consistent corner radius tokens tuned for WeCafe's rounded pill UI.
 abstract final class AppRadius {
   static const double sm = 6;
   static const double md = 10;
-  static const double lg = 12;
-  static const double xl = 16;
+  static const double lg = 14;
+  static const double xl = 20;
   static const double pill = 999;
 }
 
@@ -95,66 +114,66 @@ abstract final class AppTheme {
 
     const textTheme = TextTheme(
       displaySmall: TextStyle(
-        fontSize: 32,
+        fontSize: 30,
         fontWeight: FontWeight.w800,
         height: 1.15,
-        letterSpacing: -0.6,
-        color: AppColors.textPrimary,
+        letterSpacing: -0.5,
+        color: AppColors.rosePrimaryDark,
       ),
       headlineLarge: TextStyle(
-        fontSize: 28,
+        fontSize: 26,
         fontWeight: FontWeight.w800,
         height: 1.2,
-        letterSpacing: -0.5,
-        color: AppColors.textPrimary,
+        letterSpacing: -0.4,
+        color: AppColors.rosePrimaryDark,
       ),
       headlineMedium: TextStyle(
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
+        fontSize: 22,
+        fontWeight: FontWeight.w800,
         height: 1.25,
-        letterSpacing: -0.35,
-        color: AppColors.textPrimary,
+        letterSpacing: -0.3,
+        color: AppColors.rosePrimaryDark,
       ),
       headlineSmall: TextStyle(
-        fontSize: 20,
+        fontSize: 19,
         fontWeight: FontWeight.w700,
         height: 1.3,
         letterSpacing: -0.2,
-        color: AppColors.textPrimary,
+        color: AppColors.rosePrimaryDark,
       ),
       titleLarge: TextStyle(
         fontSize: 18,
         fontWeight: FontWeight.w700,
         height: 1.35,
-        color: AppColors.textPrimary,
+        color: AppColors.rosePrimaryDark,
       ),
       titleMedium: TextStyle(
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
+        fontSize: 15,
+        fontWeight: FontWeight.w700,
         height: 1.35,
         color: AppColors.textPrimary,
       ),
       titleSmall: TextStyle(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
+        fontSize: 13.5,
+        fontWeight: FontWeight.w700,
         height: 1.35,
         color: AppColors.textPrimary,
       ),
       bodyLarge: TextStyle(
-        fontSize: 16,
+        fontSize: 15,
         fontWeight: FontWeight.w400,
         height: 1.5,
         color: AppColors.textBody,
       ),
       bodyMedium: TextStyle(
-        fontSize: 14,
+        fontSize: 13.5,
         fontWeight: FontWeight.w400,
         height: 1.5,
         color: AppColors.textSecondary,
       ),
       bodySmall: TextStyle(
         fontSize: 12,
-        fontWeight: FontWeight.w400,
+        fontWeight: FontWeight.w500,
         height: 1.4,
         color: AppColors.textSecondary,
       ),
@@ -170,19 +189,19 @@ abstract final class AppTheme {
         fontWeight: FontWeight.w600,
         height: 1.2,
         letterSpacing: 0.2,
-        color: AppColors.textSecondary,
+        color: AppColors.rosePrimaryDark,
       ),
       labelSmall: TextStyle(
         fontSize: 11,
         fontWeight: FontWeight.w700,
         height: 1.2,
-        letterSpacing: 0.5,
-        color: AppColors.textSecondary,
+        letterSpacing: 0.4,
+        color: AppColors.rosePrimaryDark,
       ),
     );
 
-    final buttonShape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(AppRadius.md),
+    final pillShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(AppRadius.pill),
     );
 
     return ThemeData(
@@ -190,20 +209,20 @@ abstract final class AppTheme {
       brightness: Brightness.light,
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: const ColorScheme.light(
-        primary: AppColors.primary,
+        primary: AppColors.rosePrimary,
         onPrimary: AppColors.white,
-        primaryContainer: AppColors.slate100,
-        onPrimaryContainer: AppColors.slate900,
-        secondary: AppColors.accent,
+        primaryContainer: AppColors.blushSoft,
+        onPrimaryContainer: AppColors.roseAccentText,
+        secondary: AppColors.rosePrimaryDark,
         onSecondary: AppColors.white,
-        secondaryContainer: AppColors.accentSoft,
-        onSecondaryContainer: AppColors.accentDark,
+        secondaryContainer: AppColors.blushSoft,
+        onSecondaryContainer: AppColors.roseAccentText,
         surface: AppColors.surface,
         onSurface: AppColors.textPrimary,
-        surfaceContainerHighest: AppColors.slate100,
+        surfaceContainerHighest: AppColors.blushSurface,
         onSurfaceVariant: AppColors.textSecondary,
         outline: AppColors.border,
-        outlineVariant: AppColors.slate100,
+        outlineVariant: AppColors.blushSoft,
         error: AppColors.error,
         onError: AppColors.white,
         errorContainer: AppColors.errorBg,
@@ -211,20 +230,17 @@ abstract final class AppTheme {
       ),
       textTheme: baseTextTheme.merge(textTheme),
       appBarTheme: const AppBarTheme(
-        backgroundColor: AppColors.surface,
-        foregroundColor: AppColors.textPrimary,
+        backgroundColor: AppColors.background,
+        foregroundColor: AppColors.rosePrimaryDark,
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
-        centerTitle: false,
+        centerTitle: true,
         titleTextStyle: TextStyle(
           fontSize: 18,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w800,
           letterSpacing: -0.2,
-          color: AppColors.textPrimary,
-        ),
-        shape: Border(
-          bottom: BorderSide(color: AppColors.border, width: 1),
+          color: AppColors.rosePrimaryDark,
         ),
       ),
       cardTheme: CardThemeData(
@@ -233,156 +249,159 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+          borderRadius: BorderRadius.circular(AppRadius.xl),
           side: const BorderSide(color: AppColors.border, width: 1),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.white,
-          disabledBackgroundColor: AppColors.slate200,
-          disabledForegroundColor: AppColors.slate400,
+          backgroundColor: AppColors.ctaPink,
+          foregroundColor: AppColors.rosePrimaryDark,
+          disabledBackgroundColor: AppColors.blushSoft,
+          disabledForegroundColor: AppColors.rosePrimary.withValues(alpha: 0.5),
           elevation: 0,
-          minimumSize: const Size(0, 48),
+          minimumSize: const Size(0, 46),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
+            horizontal: AppSpacing.xl,
             vertical: AppSpacing.md,
           ),
-          shape: buttonShape,
+          shape: pillShape,
           textStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.1,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.2,
           ),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.accent,
+          backgroundColor: AppColors.rosePrimaryDark,
           foregroundColor: AppColors.white,
-          disabledBackgroundColor: AppColors.slate200,
-          disabledForegroundColor: AppColors.slate400,
+          disabledBackgroundColor: AppColors.blushSoft,
+          disabledForegroundColor: AppColors.rosePrimary.withValues(alpha: 0.5),
           elevation: 0,
-          minimumSize: const Size(0, 48),
+          minimumSize: const Size(0, 46),
           padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.lg,
+            horizontal: AppSpacing.xl,
             vertical: AppSpacing.md,
           ),
-          shape: buttonShape,
+          shape: pillShape,
           textStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.1,
+            fontSize: 14.5,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.2,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          backgroundColor: AppColors.surface,
-          foregroundColor: AppColors.slate700,
-          disabledForegroundColor: AppColors.slate400,
+          backgroundColor: AppColors.blushSoft,
+          foregroundColor: AppColors.rosePrimaryDark,
+          disabledForegroundColor: AppColors.textMuted,
           elevation: 0,
-          minimumSize: const Size(0, 48),
+          minimumSize: const Size(0, 44),
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.lg,
-            vertical: AppSpacing.md,
+            vertical: AppSpacing.sm,
           ),
           side: const BorderSide(color: AppColors.borderStrong, width: 1),
-          shape: buttonShape,
+          shape: pillShape,
           textStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w800,
             letterSpacing: 0.1,
           ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: AppColors.accent,
+          foregroundColor: AppColors.rosePrimaryDark,
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
             vertical: AppSpacing.sm,
           ),
-          shape: buttonShape,
+          shape: pillShape,
           textStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
+            fontSize: 13.5,
+            fontWeight: FontWeight.w800,
           ),
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surface,
+        fillColor: AppColors.loginInputGrey,
         isDense: true,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 14,
+          horizontal: 16,
+          vertical: 12,
         ),
         hintStyle: const TextStyle(
-          fontSize: 14,
-          color: AppColors.textMuted,
+          fontSize: 13.5,
+          color: AppColors.slate600,
         ),
         labelStyle: const TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-          color: AppColors.slate600,
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+          color: AppColors.rosePrimaryDark,
         ),
         floatingLabelStyle: const TextStyle(
           fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: AppColors.accent,
+          fontWeight: FontWeight.w700,
+          color: AppColors.roseAccentText,
         ),
         errorStyle: const TextStyle(
           fontSize: 12,
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w600,
           color: AppColors.error,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: const BorderSide(color: AppColors.borderStrong, width: 1),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          borderSide: BorderSide.none,
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: const BorderSide(color: AppColors.borderStrong, width: 1),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: const BorderSide(color: AppColors.accent, width: 1.5),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          borderSide: const BorderSide(
+            color: AppColors.rosePrimaryDark,
+            width: 1.5,
+          ),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
-          borderSide: const BorderSide(color: AppColors.error, width: 1),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+          borderSide: const BorderSide(color: AppColors.error, width: 1.2),
         ),
         focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
           borderSide: const BorderSide(color: AppColors.error, width: 1.5),
         ),
         disabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.pill),
           borderSide: const BorderSide(color: AppColors.border, width: 1),
         ),
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: AppColors.surface,
-        selectedColor: AppColors.primary,
+        backgroundColor: AppColors.blushSoft,
+        selectedColor: AppColors.rosePrimary,
         disabledColor: AppColors.slate100,
-        secondarySelectedColor: AppColors.primary,
+        secondarySelectedColor: AppColors.rosePrimary,
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
-          vertical: AppSpacing.sm,
+          vertical: AppSpacing.xs,
         ),
         labelStyle: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          color: AppColors.slate700,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: AppColors.rosePrimaryDark,
         ),
         secondaryLabelStyle: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
           color: AppColors.white,
         ),
-        side: const BorderSide(color: AppColors.border, width: 1),
+        side: const BorderSide(color: Colors.transparent, width: 0),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.pill),
         ),
@@ -399,20 +418,20 @@ abstract final class AppTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
-            top: Radius.circular(AppRadius.xl),
+            top: Radius.circular(24),
           ),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: AppColors.slate900,
+        backgroundColor: AppColors.roseAccentText,
         contentTextStyle: const TextStyle(
           fontSize: 13,
-          fontWeight: FontWeight.w500,
+          fontWeight: FontWeight.w600,
           color: AppColors.white,
         ),
         behavior: SnackBarBehavior.floating,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.md),
+          borderRadius: BorderRadius.circular(AppRadius.lg),
         ),
       ),
     );

@@ -1,274 +1,19 @@
 import 'package:flutter/material.dart';
 import 'app_theme.dart';
+import 'preview/customer_preview_views.dart';
+import 'preview/preview_models.dart';
+import 'preview/shared_preview_widgets.dart';
+import 'preview/staff_preview_views.dart';
 import 'widgets/widgets.dart';
 
-/// Preview-only immutable menu model for Phase 1 UI gallery & state testing.
-/// Prefixed with `Preview` to avoid colliding with Member 2/3 domain models.
-@immutable
-class PreviewMenuItem {
-  const PreviewMenuItem({
-    required this.id,
-    required this.name,
-    required this.category,
-    required this.price,
-    this.imageUrl = '',
-  });
+export 'preview/preview_models.dart';
 
-  final String id;
-  final String name;
-  final String category;
-  final int price;
-  final String imageUrl;
-}
-
-/// Preview-only immutable cart item model including optional per-item [notes].
-@immutable
-class PreviewCartItem {
-  const PreviewCartItem({
-    required this.menu,
-    required this.quantity,
-    this.notes = '',
-  });
-
-  final PreviewMenuItem menu;
-  final int quantity;
-  final String notes;
-}
-
-/// Preview-only order line item.
-@immutable
-class PreviewOrderItem {
-  const PreviewOrderItem({
-    required this.menuName,
-    required this.quantity,
-    required this.price,
-    this.notes = '',
-  });
-
-  final String menuName;
-  final int quantity;
-  final int price;
-  final String notes;
-}
-
-/// Preview-only immutable order model supporting all 4 lifecycle statuses.
-@immutable
-class PreviewOrderModel {
-  const PreviewOrderModel({
-    required this.id,
-    required this.tableNumber,
-    required this.status,
-    required this.totalPrice,
-    required this.createdAtLabel,
-    required this.items,
-  });
-
-  final String id;
-  final int tableNumber;
-  final String status;
-  final int totalPrice;
-  final String createdAtLabel;
-  final List<PreviewOrderItem> items;
-}
-
-/// Static dummy datasets representing realistic OZEIS Cafe items & orders.
-abstract final class PreviewDummyData {
-  static const List<String> categories = <String>[
-    'All',
-    'Coffee',
-    'Non-Coffee',
-    'Food',
-    'Snack',
-  ];
-
-  static const List<PreviewMenuItem> menus = <PreviewMenuItem>[
-    PreviewMenuItem(
-      id: 'menu-1',
-      name: 'OZEIS Signature Latte',
-      category: 'Coffee',
-      price: 28000,
-    ),
-    PreviewMenuItem(
-      id: 'menu-2',
-      name: 'Americano Iced',
-      category: 'Coffee',
-      price: 22000,
-    ),
-    PreviewMenuItem(
-      id: 'menu-3',
-      name: 'Matcha Cream Latte',
-      category: 'Non-Coffee',
-      price: 30000,
-    ),
-    PreviewMenuItem(
-      id: 'menu-4',
-      name: 'Lychee Yakult Breeze',
-      category: 'Non-Coffee',
-      price: 26000,
-    ),
-    PreviewMenuItem(
-      id: 'menu-5',
-      name: 'Chicken Katsu Rice Bowl',
-      category: 'Food',
-      price: 38000,
-    ),
-    PreviewMenuItem(
-      id: 'menu-6',
-      name: 'Truffle Butter Fries',
-      category: 'Snack',
-      price: 24000,
-    ),
-  ];
-
-  static const List<PreviewCartItem> cartItems = <PreviewCartItem>[
-    PreviewCartItem(
-      menu: PreviewMenuItem(
-        id: 'menu-1',
-        name: 'OZEIS Signature Latte',
-        category: 'Coffee',
-        price: 28000,
-      ),
-      quantity: 2,
-      notes: 'Less ice, half sugar',
-    ),
-    PreviewCartItem(
-      menu: PreviewMenuItem(
-        id: 'menu-5',
-        name: 'Chicken Katsu Rice Bowl',
-        category: 'Food',
-        price: 38000,
-      ),
-      quantity: 1,
-      notes: 'Extra sauce',
-    ),
-    PreviewCartItem(
-      menu: PreviewMenuItem(
-        id: 'menu-6',
-        name: 'Truffle Butter Fries',
-        category: 'Snack',
-        price: 24000,
-      ),
-      quantity: 1,
-    ),
-  ];
-
-  static int get cartTotalPrice => cartItems.fold<int>(
-        0,
-        (sum, item) => sum + (item.menu.price * item.quantity),
-      );
-
-  static const List<PreviewOrderModel> orders = <PreviewOrderModel>[
-    PreviewOrderModel(
-      id: 'ord-94a1f2c0',
-      tableNumber: 5,
-      status: 'pending',
-      totalPrice: 94000,
-      createdAtLabel: 'Baru saja',
-      items: <PreviewOrderItem>[
-        PreviewOrderItem(
-          menuName: 'OZEIS Signature Latte',
-          quantity: 2,
-          price: 28000,
-          notes: 'Less ice',
-        ),
-        PreviewOrderItem(
-          menuName: 'Chicken Katsu Rice Bowl',
-          quantity: 1,
-          price: 38000,
-        ),
-      ],
-    ),
-    PreviewOrderModel(
-      id: 'ord-83b2e1d4',
-      tableNumber: 5,
-      status: 'preparing',
-      totalPrice: 52000,
-      createdAtLabel: '8 menit lalu',
-      items: <PreviewOrderItem>[
-        PreviewOrderItem(
-          menuName: 'Matcha Cream Latte',
-          quantity: 1,
-          price: 30000,
-          notes: 'Normal ice',
-        ),
-        PreviewOrderItem(
-          menuName: 'Americano Iced',
-          quantity: 1,
-          price: 22000,
-        ),
-      ],
-    ),
-    PreviewOrderModel(
-      id: 'ord-72c3d0a8',
-      tableNumber: 5,
-      status: 'served',
-      totalPrice: 50000,
-      createdAtLabel: '22 menit lalu',
-      items: <PreviewOrderItem>[
-        PreviewOrderItem(
-          menuName: 'Lychee Yakult Breeze',
-          quantity: 1,
-          price: 26000,
-        ),
-        PreviewOrderItem(
-          menuName: 'Truffle Butter Fries',
-          quantity: 1,
-          price: 24000,
-        ),
-      ],
-    ),
-    PreviewOrderModel(
-      id: 'ord-61d4c9b2',
-      tableNumber: 3,
-      status: 'paid',
-      totalPrice: 66000,
-      createdAtLabel: 'Kemarin, 19:40',
-      items: <PreviewOrderItem>[
-        PreviewOrderItem(
-          menuName: 'OZEIS Signature Latte',
-          quantity: 1,
-          price: 28000,
-        ),
-        PreviewOrderItem(
-          menuName: 'Chicken Katsu Rice Bowl',
-          quantity: 1,
-          price: 38000,
-        ),
-      ],
-    ),
-  ];
-}
-
-/// Interactive preview state selector matching `MEMBER1_PLAN.md` Section 4.
-enum PreviewViewState {
-  normal('Normal'),
-  loading('Loading'),
-  empty('Kosong'),
-  offline('Offline Banner'),
-  error('Error');
-
-  const PreviewViewState(this.label);
-  final String label;
-}
-
-/// Interactive target selector covering the Design System and all 7 Phase 2 views.
-enum PreviewScreenTarget {
-  designSystem('Design System'),
-  landing('LandingView'),
-  auth('AuthView'),
-  qrScanner('QrScannerView'),
-  menuCatalog('MenuCatalogView'),
-  cartSheet('CartSheetView'),
-  orderStatus('OrderStatusView'),
-  orderHistory('OrderHistoryView');
-
-  const PreviewScreenTarget(this.label);
-  final String label;
-}
-
-/// Standalone interactive gallery to inspect the WeCafe design system tokens,
-/// reusable widgets, and Phase 2 screen slots across all 5 states without
-/// needing API calls, auth, or routing.
+/// Clean, production-style interactive WeCafe application flow across
+/// Pengunjung (NoTable & HaveTable), Cashier Mode (`kasir@gmail.com` / `kasir123`)
+/// + Daily Total (Lihat Cepat), and Kitchen Mode (`dapur@gmail.com` / `dapur123`).
+///
+/// Developer preview controls (screen switcher & state simulator) stay hidden
+/// until the user long-presses the `WeCafe` logo in the header.
 class UiPreviewGallery extends StatefulWidget {
   const UiPreviewGallery({super.key});
 
@@ -277,183 +22,755 @@ class UiPreviewGallery extends StatefulWidget {
 }
 
 class _UiPreviewGalleryState extends State<UiPreviewGallery> {
-  PreviewScreenTarget _selectedTarget = PreviewScreenTarget.designSystem;
+  PreviewScreenTarget _selectedTarget = PreviewScreenTarget.splash;
   PreviewViewState _selectedState = PreviewViewState.normal;
-  int _selectedOrderStatusIndex = 0;
 
-  void _triggerCallbackSnackBar(String name) {
+  // Shared live session state across Customer, Cashier, and Kitchen
+  PreviewUserRole _activeRole = PreviewUserRole.customer;
+  int? _tableNumber;
+  String? _loggedInEmail;
+  String _selectedCategory = PreviewDummyData.categories.first;
+  String _searchQuery = '';
+  late List<PreviewCartItem> _cart =
+      List<PreviewCartItem>.from(PreviewDummyData.initialCartItems);
+  String _selectedPaymentMethod = 'Qris';
+  late List<PreviewOrderModel> _orders =
+      List<PreviewOrderModel>.from(PreviewDummyData.orders);
+  late String _activeCustomerOrderId = PreviewDummyData.orders.first.id;
+  late String _activeCashierOrderId = PreviewDummyData.orders.first.id;
+
+  int get _cartTotalCount =>
+      _cart.fold<int>(0, (sum, item) => sum + item.quantity);
+
+  int get _cartTotalPrice =>
+      _cart.fold<int>(0, (sum, item) => sum + (item.menu.price * item.quantity));
+
+  PreviewOrderModel get _activeCustomerOrder => _orders.firstWhere(
+        (order) => order.id == _activeCustomerOrderId,
+        orElse: () => _orders.first,
+      );
+
+  PreviewOrderModel get _activeCashierOrder => _orders.firstWhere(
+        (order) => order.id == _activeCashierOrderId,
+        orElse: () => _orders.first,
+      );
+
+  void _showFeedback(String message) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Callback triggered: $name'),
-          duration: const Duration(milliseconds: 1400),
+          content: Text(message),
+          duration: const Duration(milliseconds: 1700),
         ),
       );
+  }
+
+  void _navigateTo(PreviewScreenTarget target) {
+    setState(() => _selectedTarget = target);
+  }
+
+  String _currentTimeLabel() {
+    final now = DateTime.now();
+    final hh = now.hour.toString().padLeft(2, '0');
+    final mm = now.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+
+  PreviewAuthResult _handleAuthenticate(String email, String password) {
+    final result = PreviewTestAccounts.authenticate(
+      rawEmail: email,
+      rawPassword: password,
+    );
+    if (!result.isSuccess) return result;
+
+    setState(() {
+      _activeRole = result.role;
+      _loggedInEmail = result.email;
+      switch (result.role) {
+        case PreviewUserRole.kitchen:
+          _selectedTarget = PreviewScreenTarget.kitchenDashboard;
+        case PreviewUserRole.cashier:
+          _selectedTarget = PreviewScreenTarget.cashierDashboard;
+        case PreviewUserRole.customer:
+          _selectedTarget = PreviewScreenTarget.landing;
+      }
+    });
+
+    switch (result.role) {
+      case PreviewUserRole.kitchen:
+        _showFeedback('Selamat datang di Kitchen Mode');
+      case PreviewUserRole.cashier:
+        _showFeedback('Selamat datang di Cashier Mode');
+      case PreviewUserRole.customer:
+        _showFeedback(
+          _tableNumber == null
+              ? 'Berhasil masuk • Pilih meja untuk mulai memesan'
+              : 'Berhasil masuk • Meja #$_tableNumber',
+        );
+    }
+    return result;
+  }
+
+  void _logoutToEntry() {
+    setState(() {
+      _activeRole = PreviewUserRole.customer;
+      _loggedInEmail = null;
+      _selectedTarget = PreviewScreenTarget.qrEntry;
+    });
+    _showFeedback('Berhasil keluar');
+  }
+
+  void _setTableAndEnterDashboard(int tableNumber) {
+    setState(() {
+      _activeRole = PreviewUserRole.customer;
+      _tableNumber = tableNumber;
+      _selectedTarget = PreviewScreenTarget.landing;
+    });
+    _showFeedback('Meja #${tableNumber.toString().padLeft(2, '0')} dipilih');
+  }
+
+  void _enterWithoutTable() {
+    setState(() {
+      _activeRole = PreviewUserRole.customer;
+      _tableNumber = null;
+      _selectedTarget = PreviewScreenTarget.landing;
+    });
+  }
+
+  Future<void> _handleOrderHerePressed() async {
+    if (_tableNumber == null) {
+      final shouldReturnToEntry = await showWeCafeNoTableDialog(context);
+      if (shouldReturnToEntry == true && mounted) {
+        _navigateTo(PreviewScreenTarget.qrEntry);
+      }
+      return;
+    }
+    _navigateTo(PreviewScreenTarget.menuCatalog);
+  }
+
+  void _updateCartQuantity(PreviewMenuItem menu, int delta) {
+    setState(() {
+      final index = _cart.indexWhere((item) => item.menu.id == menu.id);
+      if (index == -1 && delta > 0) {
+        _cart = <PreviewCartItem>[
+          ..._cart,
+          PreviewCartItem(menu: menu, quantity: delta),
+        ];
+        return;
+      }
+      if (index == -1) return;
+
+      final current = _cart[index];
+      final nextQty = current.quantity + delta;
+      final updated = List<PreviewCartItem>.from(_cart);
+      if (nextQty <= 0) {
+        updated.removeAt(index);
+      } else {
+        updated[index] = current.copyWith(quantity: nextQty);
+      }
+      _cart = updated;
+    });
+  }
+
+  void _updateCartNotes(String menuId, String notes) {
+    final index = _cart.indexWhere((item) => item.menu.id == menuId);
+    if (index == -1) return;
+    setState(() {
+      final updated = List<PreviewCartItem>.from(_cart);
+      updated[index] = updated[index].copyWith(notes: notes);
+      _cart = updated;
+    });
+  }
+
+  Future<void> _handlePayNowPressed() async {
+    if (_cart.isEmpty) {
+      _showFeedback('Keranjang masih kosong.');
+      return;
+    }
+    final method = await showWeCafePaymentMethodDialog(context);
+    if (method != null && mounted) {
+      setState(() {
+        _selectedPaymentMethod = method;
+        _selectedTarget = PreviewScreenTarget.payment;
+      });
+    }
+  }
+
+  void _confirmCustomerPayment() {
+    if (_cart.isEmpty) {
+      _showFeedback('Keranjang kosong.');
+      return;
+    }
+    final table = _tableNumber ?? 23;
+    final stamp =
+        DateTime.now().millisecondsSinceEpoch.toString().substring(7);
+    final newOrderId = 'ord-${table.toString().padLeft(2, '0')}$stamp';
+
+    final newOrder = PreviewOrderModel(
+      id: newOrderId,
+      tableNumber: table,
+      status: 'pending',
+      totalPrice: _cartTotalPrice,
+      createdAtLabel: _currentTimeLabel(),
+      paymentMethod: _selectedPaymentMethod,
+      isPaid: false,
+      kitchenCompleted: false,
+      items: List<PreviewOrderItem>.generate(_cart.length, (i) {
+        final cartItem = _cart[i];
+        return PreviewOrderItem(
+          id: '$newOrderId-item-$i',
+          menuName: cartItem.menu.name,
+          quantity: cartItem.quantity,
+          price: cartItem.menu.price,
+          notes: cartItem.notes,
+        );
+      }),
+    );
+
+    setState(() {
+      _orders = <PreviewOrderModel>[newOrder, ..._orders];
+      _activeCustomerOrderId = newOrder.id;
+      _activeCashierOrderId = newOrder.id;
+      _cart = <PreviewCartItem>[];
+      _selectedTarget = PreviewScreenTarget.orderStatus;
+    });
+    _showFeedback(
+      'Pesanan Meja #${newOrder.paddedTable} berhasil dikirim ke kasir',
+    );
+  }
+
+  void _saveCashierPaymentStatus(String orderId, bool isPaid) {
+    final nowLabel = _currentTimeLabel();
+    setState(() {
+      _orders = _orders.map((order) {
+        if (order.id != orderId) return order;
+        if (isPaid) {
+          return order.copyWith(
+            isPaid: true,
+            status: order.kitchenCompleted ? 'paid' : 'preparing',
+            paidAtLabel: order.paidAtLabel ?? nowLabel,
+          );
+        }
+        return order.copyWith(
+          isPaid: false,
+          kitchenCompleted: false,
+          status: 'pending',
+        );
+      }).toList();
+      _selectedTarget = PreviewScreenTarget.cashierDashboard;
+    });
+    _showFeedback(
+      isPaid
+          ? 'Pembayaran lunas • Pesanan diteruskan ke Dapur'
+          : 'Status diperbarui: Belum Dibayar',
+    );
+  }
+
+  void _toggleKitchenItem(String orderId, String itemId) {
+    setState(() {
+      _orders = _orders.map((order) {
+        if (order.id != orderId) return order;
+        final updatedItems = order.items
+            .map(
+              (item) => item.id == itemId
+                  ? item.copyWith(isKitchenDone: !item.isKitchenDone)
+                  : item,
+            )
+            .toList();
+        return order.copyWith(items: updatedItems);
+      }).toList();
+    });
+  }
+
+  void _confirmKitchenFinish(String orderId) {
+    setState(() {
+      _orders = _orders.map((order) {
+        if (order.id != orderId) return order;
+        final allDoneItems = order.items
+            .map((item) => item.copyWith(isKitchenDone: true))
+            .toList();
+        return order.copyWith(
+          items: allDoneItems,
+          kitchenCompleted: true,
+          status: 'paid',
+        );
+      }).toList();
+    });
+    _showFeedback('Pesanan selesai dimasak dan siap disajikan');
+  }
+
+  /// Hidden preview tools sheet opened by long-pressing the `WeCafe` logo.
+  void _openHiddenPreviewTools() {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            return Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.lg,
+                AppSpacing.xl,
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Preview Navigator',
+                          style: TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.rosePrimaryDark,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            setState(() {
+                              _tableNumber = _tableNumber == null ? 23 : null;
+                            });
+                            setSheetState(() {});
+                          },
+                          child: Text(
+                            _tableNumber == null
+                                ? 'Set Meja #23'
+                                : 'Reset Tanpa Meja',
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Aktif: ${_activeRole.label} • ${_tableNumber == null ? 'Tanpa Meja' : 'Meja #$_tableNumber'}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    const Text(
+                      'Lompat ke Layar',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.rosePrimaryDark,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: PreviewScreenTarget.values.map((target) {
+                        return ChoiceChip(
+                          label: Text(target.label),
+                          selected: _selectedTarget == target,
+                          onSelected: (_) {
+                            Navigator.of(sheetContext).pop();
+                            _navigateTo(target);
+                          },
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    const Text(
+                      'Simulasi State UI',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.rosePrimaryDark,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: PreviewViewState.values.map((state) {
+                        return ChoiceChip(
+                          label: Text(state.label),
+                          selected: _selectedState == state,
+                          onSelected: (_) {
+                            Navigator.of(sheetContext).pop();
+                            setState(() => _selectedState = state);
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Row(
+      backgroundColor: AppColors.background,
+      body: SafeArea(
+        child: _buildCurrentScreen(),
+      ),
+    );
+  }
+
+  Widget _buildCurrentScreen() {
+    if (_selectedTarget == PreviewScreenTarget.designSystem) {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
           children: [
-            Text('OZEIS'),
-            SizedBox(width: 2),
-            Text(
-              'Cafe',
-              style: TextStyle(color: AppColors.textSecondary),
+            WeCafeHeader(
+              badgeMode: WeCafeHeaderBadgeMode.none,
+              onBack: () => _navigateTo(PreviewScreenTarget.splash),
+              onLongPressLogo: _openHiddenPreviewTools,
             ),
-            SizedBox(width: AppSpacing.sm),
-            _GalleryTag(label: 'UI Preview'),
+            const SizedBox(height: AppSpacing.md),
+            _DesignSystemCatalog(
+              viewState: _selectedState,
+              onTriggerCallback: (name) => _showFeedback(name),
+            ),
           ],
         ),
-      ),
-      body: Column(
-        children: [
-          _GalleryControlBar(
-            selectedTarget: _selectedTarget,
-            selectedState: _selectedState,
-            onSelectTarget: (target) {
-              setState(() => _selectedTarget = target);
-            },
-            onSelectState: (state) {
-              setState(() => _selectedState = state);
-            },
+      );
+    }
+
+    if (_selectedState == PreviewViewState.loading) {
+      return _StatePreviewWrapper(
+        target: _selectedTarget,
+        tableNumber: _tableNumber,
+        onTapTable: () => _navigateTo(PreviewScreenTarget.qrEntry),
+        onLongPressLogo: _openHiddenPreviewTools,
+        child: _buildLoadingPlaceholder(_selectedTarget),
+      );
+    }
+
+    if (_selectedState == PreviewViewState.empty) {
+      return _StatePreviewWrapper(
+        target: _selectedTarget,
+        tableNumber: _tableNumber,
+        onTapTable: () => _navigateTo(PreviewScreenTarget.qrEntry),
+        onLongPressLogo: _openHiddenPreviewTools,
+        child: EmptyErrorView.empty(
+          title: 'Data ${_selectedTarget.label} Kosong',
+          message: 'Belum ada data untuk ditampilkan saat ini.',
+          icon: Icons.local_cafe_outlined,
+          actionLabel: 'Kembali',
+          onAction: () {
+            setState(() {
+              _selectedState = PreviewViewState.normal;
+              _selectedTarget = PreviewScreenTarget.qrEntry;
+            });
+          },
+        ),
+      );
+    }
+
+    if (_selectedState == PreviewViewState.error) {
+      return _StatePreviewWrapper(
+        target: _selectedTarget,
+        tableNumber: _tableNumber,
+        onTapTable: () => _navigateTo(PreviewScreenTarget.qrEntry),
+        onLongPressLogo: _openHiddenPreviewTools,
+        child: EmptyErrorView.error(
+          title: 'Gagal Memuat Data',
+          message: 'Periksa koneksi internet Anda lalu coba lagi.',
+          onAction: () {
+            setState(() => _selectedState = PreviewViewState.normal);
+          },
+        ),
+      );
+    }
+
+    final isOffline = _selectedState == PreviewViewState.offline;
+
+    switch (_selectedTarget) {
+      case PreviewScreenTarget.splash:
+        return SplashPreview(
+          onContinue: () => _navigateTo(PreviewScreenTarget.qrEntry),
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.qrEntry:
+        return QrEntryPreview(
+          isOffline: isOffline,
+          onScanTable: _setTableAndEnterDashboard,
+          onEnterWithoutTable: _enterWithoutTable,
+          onOpenLoginWithEmail: () => _navigateTo(PreviewScreenTarget.auth),
+          onRetryOffline: () =>
+              setState(() => _selectedState = PreviewViewState.normal),
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.auth:
+        return AuthLoginPreview(
+          isOffline: isOffline,
+          currentEmail: _loggedInEmail,
+          currentRole: _activeRole,
+          onAuthenticate: _handleAuthenticate,
+          onBackToEntry: () => _navigateTo(PreviewScreenTarget.qrEntry),
+          onRetryOffline: () =>
+              setState(() => _selectedState = PreviewViewState.normal),
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.landing:
+        return LandingDashboardPreview(
+          tableNumber: _tableNumber,
+          loggedInEmail: _loggedInEmail,
+          isOffline: isOffline,
+          onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
+          onOpenAuth: () => _navigateTo(PreviewScreenTarget.auth),
+          onOpenHistory: () => _navigateTo(PreviewScreenTarget.orderHistory),
+          onOpenMaps: () => _showFeedback(
+            'Membuka Google Maps: ${PreviewCafeLocation.shortLocation} (${PreviewCafeLocation.coordinatesLabel})',
           ),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: _selectedTarget == PreviewScreenTarget.designSystem
-                  ? _DesignSystemCatalog(
-                      viewState: _selectedState,
-                      onTriggerCallback: _triggerCallbackSnackBar,
-                    )
-                  : _Phase2ViewSlot(
-                      target: _selectedTarget,
-                      viewState: _selectedState,
-                      selectedOrderStatusIndex: _selectedOrderStatusIndex,
-                      onSelectOrderStatusIndex: (index) {
-                        setState(() => _selectedOrderStatusIndex = index);
-                      },
-                      onTriggerCallback: _triggerCallbackSnackBar,
-                    ),
+          onWriteReview: () =>
+              _showFeedback('Membuka halaman ulasan Google untuk WeCafe'),
+          onOrderHere: _handleOrderHerePressed,
+          onRetryOffline: () =>
+              setState(() => _selectedState = PreviewViewState.normal),
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.menuCatalog:
+        return MenuCatalogPreview(
+          tableNumber: _tableNumber ?? 23,
+          categories: PreviewDummyData.categories,
+          selectedCategory: _selectedCategory,
+          searchQuery: _searchQuery,
+          menus: PreviewDummyData.menus,
+          cart: _cart,
+          cartTotalCount: _cartTotalCount,
+          cartTotalPrice: _cartTotalPrice,
+          isOffline: isOffline,
+          onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
+          onOpenInfo: () => _navigateTo(PreviewScreenTarget.landing),
+          onOpenHistory: () => _navigateTo(PreviewScreenTarget.orderHistory),
+          onSelectCategory: (cat) => setState(() => _selectedCategory = cat),
+          onSearchChanged: (q) => setState(() => _searchQuery = q),
+          onUpdateQuantity: _updateCartQuantity,
+          onOpenCart: () => _navigateTo(PreviewScreenTarget.cartSheet),
+          onRetryOffline: () =>
+              setState(() => _selectedState = PreviewViewState.normal),
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.cartSheet:
+        return CartAndBillPreview(
+          tableNumber: _tableNumber ?? 23,
+          items: _cart,
+          totalPrice: _cartTotalPrice,
+          isOffline: isOffline,
+          onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
+          onBackToMenu: () => _navigateTo(PreviewScreenTarget.menuCatalog),
+          onUpdateQuantity: _updateCartQuantity,
+          onUpdateNotes: _updateCartNotes,
+          onPayNow: _handlePayNowPressed,
+          onRetryOffline: () =>
+              setState(() => _selectedState = PreviewViewState.normal),
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.payment:
+        return PaymentPreview(
+          tableNumber: _tableNumber ?? 23,
+          paymentMethod: _selectedPaymentMethod,
+          totalPrice: _cartTotalPrice,
+          itemCount: _cartTotalCount,
+          isOffline: isOffline,
+          onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
+          onBackToCart: () => _navigateTo(PreviewScreenTarget.cartSheet),
+          onSwitchMethod: (method) =>
+              setState(() => _selectedPaymentMethod = method),
+          onConfirmPayment: _confirmCustomerPayment,
+          onRetryOffline: () =>
+              setState(() => _selectedState = PreviewViewState.normal),
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.orderStatus:
+        return CustomerOrderStatusPreview(
+          order: _activeCustomerOrder,
+          isOffline: isOffline,
+          onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
+          onOrderMore: () => _navigateTo(PreviewScreenTarget.menuCatalog),
+          onViewHistory: () => _navigateTo(PreviewScreenTarget.orderHistory),
+          onRetryOffline: () =>
+              setState(() => _selectedState = PreviewViewState.normal),
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.orderHistory:
+        return CustomerOrderHistoryPreview(
+          tableNumber: _tableNumber,
+          orders: _orders,
+          isOffline: isOffline,
+          onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
+          onBack: () => _navigateTo(PreviewScreenTarget.landing),
+          onSelectOrder: (orderId) {
+            setState(() {
+              _activeCustomerOrderId = orderId;
+              _selectedTarget = PreviewScreenTarget.orderStatus;
+            });
+          },
+          onRetryOffline: () =>
+              setState(() => _selectedState = PreviewViewState.normal),
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.cashierDashboard:
+        return CashierDashboardPreview(
+          orders: _orders,
+          isOffline: isOffline,
+          onSelectOrder: (orderId) {
+            setState(() {
+              _activeCashierOrderId = orderId;
+              _selectedTarget = PreviewScreenTarget.cashierOrderDetail;
+            });
+          },
+          onOpenDailyTotal: () =>
+              _navigateTo(PreviewScreenTarget.cashierDailyTotal),
+          onLogout: _logoutToEntry,
+          onRetryOffline: () =>
+              setState(() => _selectedState = PreviewViewState.normal),
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.cashierOrderDetail:
+        return CashierOrderDetailPreview(
+          order: _activeCashierOrder,
+          isOffline: isOffline,
+          onSavePaymentStatus: (isPaid) =>
+              _saveCashierPaymentStatus(_activeCashierOrder.id, isPaid),
+          onBack: () => _navigateTo(PreviewScreenTarget.cashierDashboard),
+          onOpenDailyTotal: () =>
+              _navigateTo(PreviewScreenTarget.cashierDailyTotal),
+          onRetryOffline: () =>
+              setState(() => _selectedState = PreviewViewState.normal),
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.cashierDailyTotal:
+        return CashierDailyTotalPreview(
+          orders: _orders,
+          isOffline: isOffline,
+          onSelectOrder: (orderId) {
+            setState(() {
+              _activeCashierOrderId = orderId;
+              _selectedTarget = PreviewScreenTarget.cashierOrderDetail;
+            });
+          },
+          onBack: () => _navigateTo(PreviewScreenTarget.cashierDashboard),
+          onRetryOffline: () =>
+              setState(() => _selectedState = PreviewViewState.normal),
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.kitchenDashboard:
+        return KitchenDashboardPreview(
+          orders: _orders,
+          isOffline: isOffline,
+          onToggleKitchenItem: _toggleKitchenItem,
+          onConfirmKitchenOrderFinish: _confirmKitchenFinish,
+          onLogout: _logoutToEntry,
+          onRetryOffline: () =>
+              setState(() => _selectedState = PreviewViewState.normal),
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.designSystem:
+        return const SizedBox.shrink();
+    }
+  }
+
+  Widget _buildLoadingPlaceholder(PreviewScreenTarget target) {
+    switch (target) {
+      case PreviewScreenTarget.menuCatalog:
+        return const MenuGridSkeleton(itemCount: 4);
+      case PreviewScreenTarget.orderHistory:
+      case PreviewScreenTarget.orderStatus:
+      case PreviewScreenTarget.cashierDashboard:
+      case PreviewScreenTarget.cashierDailyTotal:
+      case PreviewScreenTarget.kitchenDashboard:
+        return const OrderListSkeleton(itemCount: 3);
+      case PreviewScreenTarget.splash:
+      case PreviewScreenTarget.qrEntry:
+      case PreviewScreenTarget.auth:
+      case PreviewScreenTarget.landing:
+      case PreviewScreenTarget.cartSheet:
+      case PreviewScreenTarget.payment:
+      case PreviewScreenTarget.cashierOrderDetail:
+      case PreviewScreenTarget.designSystem:
+        return const Card(
+          child: Padding(
+            padding: EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LoadingSkeleton(width: 180, height: 22),
+                SizedBox(height: AppSpacing.md),
+                LoadingSkeleton(width: double.infinity, height: 14),
+                SizedBox(height: AppSpacing.sm),
+                LoadingSkeleton(width: 240, height: 14),
+                SizedBox(height: AppSpacing.lg),
+                LoadingSkeleton(width: double.infinity, height: 48),
+              ],
             ),
           ),
-        ],
-      ),
-    );
+        );
+    }
   }
 }
 
-class _GalleryTag extends StatelessWidget {
-  const _GalleryTag({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: AppColors.accentBg,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-        border: Border.all(color: AppColors.accentSoft),
-      ),
-      child: Text(
-        label,
-        style: const TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: AppColors.accentDark,
-        ),
-      ),
-    );
-  }
-}
-
-class _GalleryControlBar extends StatelessWidget {
-  const _GalleryControlBar({
-    required this.selectedTarget,
-    required this.selectedState,
-    required this.onSelectTarget,
-    required this.onSelectState,
+class _StatePreviewWrapper extends StatelessWidget {
+  const _StatePreviewWrapper({
+    required this.target,
+    required this.tableNumber,
+    required this.onTapTable,
+    required this.onLongPressLogo,
+    required this.child,
   });
 
-  final PreviewScreenTarget selectedTarget;
-  final PreviewViewState selectedState;
-  final ValueChanged<PreviewScreenTarget> onSelectTarget;
-  final ValueChanged<PreviewViewState> onSelectState;
+  final PreviewScreenTarget target;
+  final int? tableNumber;
+  final VoidCallback onTapTable;
+  final VoidCallback onLongPressLogo;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        color: AppColors.surface,
-        border: Border(
-          bottom: BorderSide(color: AppColors.border, width: 1),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+    final badgeMode = switch (target) {
+      PreviewScreenTarget.cashierDashboard ||
+      PreviewScreenTarget.cashierOrderDetail ||
+      PreviewScreenTarget.cashierDailyTotal =>
+        WeCafeHeaderBadgeMode.cashier,
+      PreviewScreenTarget.kitchenDashboard => WeCafeHeaderBadgeMode.kitchen,
+      PreviewScreenTarget.splash ||
+      PreviewScreenTarget.qrEntry ||
+      PreviewScreenTarget.auth =>
+        WeCafeHeaderBadgeMode.none,
+      _ => WeCafeHeaderBadgeMode.table,
+    };
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            height: 36,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              itemCount: PreviewScreenTarget.values.length,
-              separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
-              itemBuilder: (context, index) {
-                final target = PreviewScreenTarget.values[index];
-                final isSelected = target == selectedTarget;
-                return ChoiceChip(
-                  label: Text(target.label),
-                  selected: isSelected,
-                  onSelected: (_) => onSelectTarget(target),
-                );
-              },
-            ),
+          WeCafeHeader(
+            badgeMode: badgeMode,
+            tableNumber: tableNumber,
+            onTapBadge: onTapTable,
+            onLongPressLogo: onLongPressLogo,
           ),
-          const SizedBox(height: AppSpacing.sm),
-          SizedBox(
-            height: 34,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-              itemCount: PreviewViewState.values.length,
-              separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
-              itemBuilder: (context, index) {
-                final state = PreviewViewState.values[index];
-                final isSelected = state == selectedState;
-                return FilterChip(
-                  label: Text(state.label),
-                  selected: isSelected,
-                  selectedColor: AppColors.accent,
-                  backgroundColor: AppColors.slate50,
-                  labelStyle: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    color: isSelected ? AppColors.white : AppColors.slate600,
-                  ),
-                  side: BorderSide(
-                    color: isSelected ? AppColors.accent : AppColors.border,
-                  ),
-                  onSelected: (_) => onSelectState(state),
-                );
-              },
-            ),
-          ),
+          const SizedBox(height: AppSpacing.lg),
+          child,
         ],
       ),
     );
   }
 }
 
+// ============================================================================
+// Design System Token Showcase (Accessible via long-press on WeCafe logo)
+// ============================================================================
 class _DesignSystemCatalog extends StatelessWidget {
   const _DesignSystemCatalog({
     required this.viewState,
@@ -472,31 +789,59 @@ class _DesignSystemCatalog extends StatelessWidget {
       children: [
         if (viewState == PreviewViewState.offline) ...[
           OfflineStatusBanner(
-            onRetry: () => onTriggerCallback('onRetryConnection'),
+            onRetry: () => onTriggerCallback('Menghubungkan ulang...'),
           ),
           const SizedBox(height: AppSpacing.lg),
         ],
         const _SectionHeader(
-          title: '1. Minimalist Slate Palette',
-          subtitle: 'Slate 50 background, Slate 200 border, Slate 900 primary, Blue 600 accent',
+          title: '1. WeCafe Blush-Rose Palette',
+          subtitle:
+              'Blush #FDEAEB bg, Blush Card #FDE0E5 / #FFB9C5, CTA #FFA8B8, Rose #E85D75',
         ),
         const SizedBox(height: AppSpacing.md),
         const Wrap(
           spacing: AppSpacing.sm,
           runSpacing: AppSpacing.sm,
           children: [
-            _ColorSwatchCard(label: 'Slate 50', hex: '#F8FAFC', color: AppColors.slate50),
-            _ColorSwatchCard(label: 'Slate 200', hex: '#E2E8F0', color: AppColors.slate200),
-            _ColorSwatchCard(label: 'Slate 500', hex: '#64748B', color: AppColors.slate500, lightText: true),
-            _ColorSwatchCard(label: 'Slate 900', hex: '#0F172A', color: AppColors.slate900, lightText: true),
-            _ColorSwatchCard(label: 'Blue 600', hex: '#2563EB', color: AppColors.accent, lightText: true),
-            _ColorSwatchCard(label: 'Red 600', hex: '#DC2626', color: AppColors.error, lightText: true),
+            _ColorSwatchCard(
+              label: 'Blush Bg',
+              hex: '#FDEAEB',
+              color: AppColors.blushBg,
+            ),
+            _ColorSwatchCard(
+              label: 'Blush Card',
+              hex: '#FDE0E5',
+              color: AppColors.blushCard,
+            ),
+            _ColorSwatchCard(
+              label: 'Inner Pink',
+              hex: '#FFB9C5',
+              color: AppColors.blushCardStrong,
+            ),
+            _ColorSwatchCard(
+              label: 'CTA Pink',
+              hex: '#FFA8B8',
+              color: AppColors.ctaPink,
+            ),
+            _ColorSwatchCard(
+              label: 'Rose Dark',
+              hex: '#E85D75',
+              color: AppColors.rosePrimaryDark,
+              lightText: true,
+            ),
+            _ColorSwatchCard(
+              label: 'Kitchen Done',
+              hex: '#1F9D68',
+              color: AppColors.kitchenDone,
+              lightText: true,
+            ),
           ],
         ),
         const SizedBox(height: AppSpacing.xl),
         const _SectionHeader(
           title: '2. Order Status Badges (4 Lifecycle States)',
-          subtitle: 'pending (Orange), preparing (Blue), served (Indigo), paid (Green)',
+          subtitle:
+              'pending (Orange), preparing (Blue), served (Indigo), paid (Green)',
         ),
         const SizedBox(height: AppSpacing.md),
         Card(
@@ -536,59 +881,8 @@ class _DesignSystemCatalog extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xl),
         const _SectionHeader(
-          title: '3. CurrencyText & Typography',
-          subtitle: 'Tabular Indonesian Rupiah formatting and Slate text hierarchy',
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('OZEIS Signature Latte', style: textTheme.headlineSmall),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  'Ruko Flavour Walk, Citra Garden, Blk. D15 No.D12',
-                  style: textTheme.bodyMedium,
-                ),
-                const Divider(height: AppSpacing.xl),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Single Item', style: textTheme.bodyMedium),
-                    CurrencyText(28000, style: textTheme.titleMedium),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Cart Total', style: textTheme.bodyMedium),
-                    CurrencyText(
-                      PreviewDummyData.cartTotalPrice,
-                      style: textTheme.titleLarge?.copyWith(
-                        color: AppColors.accent,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Large Format', style: textTheme.bodyMedium),
-                    CurrencyText(1250000, style: textTheme.titleSmall),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.xl),
-        const _SectionHeader(
-          title: '4. Buttons & Form Inputs',
-          subtitle: 'Primary Slate 900, Accent Blue 600, Outlined Slate 300, and InputDecorationTheme',
+          title: '3. CurrencyText & Pill Controls',
+          subtitle: 'Tabular Rupiah formatting, CTA pills, and grey pill inputs',
         ),
         const SizedBox(height: AppSpacing.md),
         Card(
@@ -597,26 +891,38 @@ class _DesignSystemCatalog extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ElevatedButton(
-                  onPressed: () => onTriggerCallback('Primary ElevatedButton'),
-                  child: const Text('Start Ordering (Slate 900)'),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('Your Bill Total', style: textTheme.titleMedium),
+                    CurrencyText(
+                      105000,
+                      symbol: 'Rp.',
+                      style: textTheme.titleLarge,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                ElevatedButton.icon(
+                  onPressed: () => onTriggerCallback('Order here'),
+                  icon: const Icon(Icons.add_rounded),
+                  label: const Text('Order here (CTA Pink)'),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 FilledButton(
-                  onPressed: () => onTriggerCallback('Accent FilledButton'),
-                  child: const Text('Proses Pesanan (Blue 600)'),
+                  onPressed: () => onTriggerCallback('Confirm'),
+                  child: const Text('Confirm (Rose Dark)'),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 OutlinedButton(
-                  onPressed: () => onTriggerCallback('Secondary OutlinedButton'),
-                  child: const Text('Find Us (Outlined)'),
+                  onPressed: () => onTriggerCallback("Haven't Got a table yet?"),
+                  child: const Text("Haven't Got a table yet?"),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 const TextField(
                   decoration: InputDecoration(
-                    labelText: 'Catatan Pesanan',
-                    hintText: 'Contoh: Less ice, half sugar',
-                    prefixIcon: Icon(Icons.edit_note_rounded),
+                    labelText: 'Email',
+                    hintText: 'email@contoh.com',
                   ),
                 ),
               ],
@@ -625,8 +931,8 @@ class _DesignSystemCatalog extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xl),
         _SectionHeader(
-          title: '5. Live State Preview (${viewState.label})',
-          subtitle: 'Responds directly to the state chips above',
+          title: '4. Live State Preview (${viewState.label})',
+          subtitle: 'Responds directly to the state chips',
         ),
         const SizedBox(height: AppSpacing.md),
         _buildLiveStatePreview(viewState),
@@ -650,13 +956,13 @@ class _DesignSystemCatalog extends StatelessWidget {
           message: 'Pilih menu favorit Anda terlebih dahulu sebelum checkout.',
           icon: Icons.shopping_bag_outlined,
           actionLabel: 'Lihat Menu',
-          onAction: () => onTriggerCallback('onBrowseMenu'),
+          onAction: () => onTriggerCallback('Membuka menu'),
         );
       case PreviewViewState.error:
         return EmptyErrorView.error(
           title: 'Gagal Memuat Data',
           message: 'Terjadi gangguan jaringan saat mengambil daftar menu.',
-          onAction: () => onTriggerCallback('onRefresh'),
+          onAction: () => onTriggerCallback('Memuat ulang...'),
         );
       case PreviewViewState.offline:
       case PreviewViewState.normal:
@@ -666,511 +972,11 @@ class _DesignSystemCatalog extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
             EmptyErrorView.offline(
               compact: true,
-              onAction: () => onTriggerCallback('onRetryOffline'),
+              onAction: () => onTriggerCallback('Memeriksa koneksi...'),
             ),
           ],
         );
     }
-  }
-}
-
-class _Phase2ViewSlot extends StatelessWidget {
-  const _Phase2ViewSlot({
-    required this.target,
-    required this.viewState,
-    required this.selectedOrderStatusIndex,
-    required this.onSelectOrderStatusIndex,
-    required this.onTriggerCallback,
-  });
-
-  final PreviewScreenTarget target;
-  final PreviewViewState viewState;
-  final int selectedOrderStatusIndex;
-  final ValueChanged<int> onSelectOrderStatusIndex;
-  final ValueChanged<String> onTriggerCallback;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (viewState == PreviewViewState.offline) ...[
-          OfflineStatusBanner(
-            onRetry: () => onTriggerCallback('onRefresh'),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-        ],
-        _buildBodyByState(context),
-      ],
-    );
-  }
-
-  Widget _buildBodyByState(BuildContext context) {
-    if (viewState == PreviewViewState.loading) {
-      switch (target) {
-        case PreviewScreenTarget.menuCatalog:
-          return const MenuGridSkeleton(itemCount: 4);
-        case PreviewScreenTarget.orderHistory:
-        case PreviewScreenTarget.orderStatus:
-          return const OrderListSkeleton(itemCount: 3);
-        case PreviewScreenTarget.designSystem:
-        case PreviewScreenTarget.landing:
-        case PreviewScreenTarget.auth:
-        case PreviewScreenTarget.qrScanner:
-        case PreviewScreenTarget.cartSheet:
-          return const Card(
-            child: Padding(
-              padding: EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  LoadingSkeleton(width: 180, height: 22),
-                  SizedBox(height: AppSpacing.md),
-                  LoadingSkeleton(width: double.infinity, height: 14),
-                  SizedBox(height: AppSpacing.sm),
-                  LoadingSkeleton(width: 240, height: 14),
-                  SizedBox(height: AppSpacing.lg),
-                  LoadingSkeleton(width: double.infinity, height: 48),
-                ],
-              ),
-            ),
-          );
-      }
-    }
-
-    if (viewState == PreviewViewState.empty) {
-      return EmptyErrorView.empty(
-        title: 'Data ${target.label} Kosong',
-        message: 'Belum ada data untuk ditampilkan pada state kosong.',
-        actionLabel: 'Muat Ulang',
-        onAction: () => onTriggerCallback('${target.label}.onRefresh'),
-      );
-    }
-
-    if (viewState == PreviewViewState.error) {
-      return EmptyErrorView.error(
-        title: 'Error pada ${target.label}',
-        message: 'Simulasi errorMessage dari controller / repository.',
-        onAction: () => onTriggerCallback('${target.label}.onRetry'),
-      );
-    }
-
-    // Normal & Offline states show Phase 1 scaffold slot backed by PreviewDummyData.
-    // TODO(Phase 2): Replace each slot with the real `*View` widget from
-    // `lib/features/*/presentation/views/` once implemented in Phase 2.
-    switch (target) {
-      case PreviewScreenTarget.menuCatalog:
-        return _DummyMenuCatalogPreview(
-          onSelectMenu: (menu) =>
-              onTriggerCallback('onAddToCart(${menu.name})'),
-        );
-      case PreviewScreenTarget.cartSheet:
-        return _DummyCartPreview(
-          onCheckout: () => onTriggerCallback('onCheckout'),
-        );
-      case PreviewScreenTarget.orderStatus:
-        return _DummyOrderStatusPreview(
-          selectedIndex: selectedOrderStatusIndex,
-          onSelectIndex: onSelectOrderStatusIndex,
-          onOrderMore: () => onTriggerCallback('onOrderMore'),
-        );
-      case PreviewScreenTarget.orderHistory:
-        return _DummyOrderHistoryPreview(
-          onSelectOrder: (id) => onTriggerCallback('onSelectOrder($id)'),
-        );
-      case PreviewScreenTarget.landing:
-      case PreviewScreenTarget.auth:
-      case PreviewScreenTarget.qrScanner:
-      case PreviewScreenTarget.designSystem:
-        return _Phase2PendingSlotCard(
-          viewName: target.label,
-          onAction: () => onTriggerCallback('${target.label}.primaryAction'),
-        );
-    }
-  }
-}
-
-class _DummyMenuCatalogPreview extends StatelessWidget {
-  const _DummyMenuCatalogPreview({required this.onSelectMenu});
-
-  final ValueChanged<PreviewMenuItem> onSelectMenu;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const _SectionHeader(
-          title: 'MenuCatalogView Slot (Phase 2)',
-          subtitle: 'Meja #5 • Data dummy 4 kategori tanpa teks deskripsi',
-        ),
-        const SizedBox(height: AppSpacing.md),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          itemCount: PreviewDummyData.menus.length,
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            mainAxisSpacing: AppSpacing.md,
-            crossAxisSpacing: AppSpacing.md,
-            mainAxisExtent: 174,
-          ),
-          itemBuilder: (context, index) {
-            final menu = PreviewDummyData.menus[index];
-            return InkWell(
-              onTap: () => onSelectMenu(menu),
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              child: Card(
-                clipBehavior: Clip.antiAlias,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      height: 82,
-                      width: double.infinity,
-                      color: AppColors.slate100,
-                      alignment: Alignment.center,
-                      child: const Icon(
-                        Icons.local_cafe_outlined,
-                        color: AppColors.slate400,
-                        size: 28,
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            menu.category.toUpperCase(),
-                            style: textTheme.labelSmall?.copyWith(
-                              color: AppColors.accent,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            menu.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.titleSmall,
-                          ),
-                          const SizedBox(height: 4),
-                          CurrencyText(menu.price, style: textTheme.bodySmall),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
-      ],
-    );
-  }
-}
-
-class _DummyCartPreview extends StatelessWidget {
-  const _DummyCartPreview({required this.onCheckout});
-
-  final VoidCallback onCheckout;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('CartSheetView Slot (Phase 2)', style: textTheme.titleLarge),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              'Menampilkan PreviewCartItem lengkap dengan catatan opsional (notes)',
-              style: textTheme.bodySmall,
-            ),
-            const Divider(height: AppSpacing.xl),
-            ...PreviewDummyData.cartItems.map((item) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                child: Container(
-                  padding: const EdgeInsets.all(AppSpacing.md),
-                  decoration: BoxDecoration(
-                    color: AppColors.slate50,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(item.menu.name, style: textTheme.titleSmall),
-                            const SizedBox(height: 2),
-                            CurrencyText(
-                              item.menu.price * item.quantity,
-                              style: textTheme.bodySmall,
-                            ),
-                            if (item.notes.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              Text(
-                                'Catatan: ${item.notes}',
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: AppColors.accentDark,
-                                  fontStyle: FontStyle.italic,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      Text('${item.quantity}x', style: textTheme.labelLarge),
-                    ],
-                  ),
-                ),
-              );
-            }),
-            const Divider(height: AppSpacing.lg),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text('Total Pembayaran', style: textTheme.bodyMedium),
-                CurrencyText(
-                  PreviewDummyData.cartTotalPrice,
-                  style: textTheme.titleLarge,
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            FilledButton(
-              onPressed: onCheckout,
-              child: const Text('Proses Pesanan'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DummyOrderStatusPreview extends StatelessWidget {
-  const _DummyOrderStatusPreview({
-    required this.selectedIndex,
-    required this.onSelectIndex,
-    required this.onOrderMore,
-  });
-
-  final int selectedIndex;
-  final ValueChanged<int> onSelectIndex;
-  final VoidCallback onOrderMore;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    final order = PreviewDummyData.orders[selectedIndex];
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: List.generate(PreviewDummyData.orders.length, (index) {
-            final item = PreviewDummyData.orders[index];
-            return ChoiceChip(
-              label: Text(item.status.toUpperCase()),
-              selected: index == selectedIndex,
-              onSelected: (_) => onSelectIndex(index),
-            );
-          }),
-        ),
-        const SizedBox(height: AppSpacing.md),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Meja #${order.tableNumber}',
-                          style: textTheme.titleLarge,
-                        ),
-                        Text('ID: ${order.id}', style: textTheme.bodySmall),
-                      ],
-                    ),
-                    StatusBadge(status: order.status),
-                  ],
-                ),
-                const Divider(height: AppSpacing.xl),
-                ...order.items.map(
-                  (line) => Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '${line.quantity}x ${line.menuName}',
-                            style: textTheme.bodyLarge,
-                          ),
-                        ),
-                        CurrencyText(
-                          line.price * line.quantity,
-                          style: textTheme.titleSmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const Divider(height: AppSpacing.xl),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Total', style: textTheme.bodyMedium),
-                    CurrencyText(order.totalPrice, style: textTheme.titleLarge),
-                  ],
-                ),
-                if (order.status == 'paid') ...[
-                  const SizedBox(height: AppSpacing.md),
-                  Container(
-                    padding: const EdgeInsets.all(AppSpacing.md),
-                    decoration: BoxDecoration(
-                      color: AppColors.statusPaidBg,
-                      borderRadius: BorderRadius.circular(AppRadius.md),
-                      border: Border.all(color: AppColors.statusPaidBorder),
-                    ),
-                    child: const Text(
-                      'Pesanan kamu sudah siap! Silakan ambil di konter.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.statusPaidText,
-                      ),
-                    ),
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.lg),
-                ElevatedButton(
-                  onPressed: onOrderMore,
-                  child: const Text('Order Makanan Lain'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _DummyOrderHistoryPreview extends StatelessWidget {
-  const _DummyOrderHistoryPreview({required this.onSelectOrder});
-
-  final ValueChanged<String> onSelectOrder;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: PreviewDummyData.orders.length,
-      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
-      itemBuilder: (context, index) {
-        final order = PreviewDummyData.orders[index];
-        return InkWell(
-          onTap: () => onSelectOrder(order.id),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        'Meja #${order.tableNumber}',
-                        style: textTheme.titleMedium,
-                      ),
-                      StatusBadge(status: order.status, compact: true),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    '${order.id} • ${order.createdAtLabel}',
-                    style: textTheme.bodySmall,
-                  ),
-                  const Divider(height: AppSpacing.lg),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text(
-                        '${order.items.length} menu',
-                        style: textTheme.bodyMedium,
-                      ),
-                      CurrencyText(
-                        order.totalPrice,
-                        style: textTheme.titleSmall,
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _Phase2PendingSlotCard extends StatelessWidget {
-  const _Phase2PendingSlotCard({
-    required this.viewName,
-    required this.onAction,
-  });
-
-  final String viewName;
-  final VoidCallback onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.xl),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const _GalleryTag(label: 'Phase 2 Slot'),
-            const SizedBox(height: AppSpacing.md),
-            Text(viewName, style: textTheme.headlineSmall),
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Kerangka preview siap disambungkan ke $viewName pada Fase 2 sesuai kontrak parameter di MEMBER1_PLAN.md.',
-              style: textTheme.bodyMedium,
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            ElevatedButton(
-              onPressed: onAction,
-              child: Text('Test $viewName Callback'),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
 
@@ -1212,7 +1018,7 @@ class _ColorSwatchCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = lightText ? AppColors.white : AppColors.slate900;
+    final fg = lightText ? AppColors.white : AppColors.roseAccentText;
     return Container(
       width: 108,
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -1238,7 +1044,7 @@ class _ColorSwatchCard extends StatelessWidget {
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w500,
-              color: fg.withValues(alpha: 0.8),
+              color: fg.withValues(alpha: 0.85),
             ),
           ),
         ],

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'design_system/app_theme.dart';
+import 'design_system/ui_preview_gallery.dart';
 
 class WeCafeApp extends StatelessWidget {
   const WeCafeApp({super.key});
@@ -10,17 +11,8 @@ class WeCafeApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'WeCafe',
       theme: AppTheme.lightTheme,
-      home: const Scaffold(
-        body: Center(
-          child: Text(
-            'Welcome to WeCafe',
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-      ),
+      // Temporary entry point for local UI/UX preview testing (Member 2 owns lib/app.dart).
+      home: const UiPreviewGallery(),
     );
   }
 }

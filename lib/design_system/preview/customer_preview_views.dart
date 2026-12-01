@@ -1,0 +1,2348 @@
+import 'package:flutter/material.dart';
+import '../app_theme.dart';
+import '../widgets/widgets.dart';
+import 'preview_models.dart';
+import 'shared_preview_widgets.dart';
+
+// ============================================================================
+// 1. Splash Screen
+// ============================================================================
+class SplashPreview extends StatelessWidget {
+  const SplashPreview({
+    super.key,
+    required this.onContinue,
+    this.onLongPressLogo,
+  });
+
+  final VoidCallback onContinue;
+  final VoidCallback? onLongPressLogo;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onContinue,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Spacer(),
+              GestureDetector(
+                onLongPress: onLongPressLogo,
+                child: const WeCafeBrandMark(compact: false),
+              ),
+              const Spacer(),
+              SizedBox(
+                width: 190,
+                child: ElevatedButton(
+                  onPressed: onContinue,
+                  child: const Text('Mulai'),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              const Text(
+                'Kampus Teknik Unhas • Gowa',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// 2. Entry / QR Scan / 3 Entry Options
+// ============================================================================
+class QrEntryPreview extends StatefulWidget {
+  const QrEntryPreview({
+    super.key,
+    required this.isOffline,
+    required this.onScanTable,
+    required this.onEnterWithoutTable,
+    required this.onOpenLoginWithEmail,
+    required this.onRetryOffline,
+    this.onLongPressLogo,
+  });
+
+  final bool isOffline;
+  final ValueChanged<int> onScanTable;
+  final VoidCallback onEnterWithoutTable;
+  final VoidCallback onOpenLoginWithEmail;
+  final VoidCallback onRetryOffline;
+  final VoidCallback? onLongPressLogo;
+
+  @override
+  State<QrEntryPreview> createState() => _QrEntryPreviewState();
+}
+
+class _QrEntryPreviewState extends State<QrEntryPreview> {
+  final TextEditingController _tableController = TextEditingController();
+  String? _tableError;
+
+  @override
+  void dispose() {
+    _tableController.dispose();
+    super.dispose();
+  }
+
+  void _submitManualTable() {
+    final parsed = int.tryParse(_tableController.text.trim());
+    if (parsed == null || parsed <= 0) {
+      setState(() => _tableError = 'Masukkan nomor meja valid');
+      return;
+    }
+    setState(() => _tableError = null);
+    widget.onScanTable(parsed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.xl,
+      ),
+      child: Column(
+        children: [
+          WeCafeHeader(
+            badgeMode: WeCafeHeaderBadgeMode.none,
+            onLongPressLogo: widget.onLongPressLogo,
+          ),
+          if (widget.isOffline) ...[
+            const SizedBox(height: AppSpacing.sm),
+            OfflineStatusBanner(onRetry: widget.onRetryOffline),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(maxWidth: 400),
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: AppColors.border),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.rosePrimary.withValues(alpha: 0.10),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Column(
+              children: [
+                const Text(
+                  'Scan Your Table QR',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.rosePrimaryDark,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Arahkan kamera ke kode QR di meja Anda',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                InkWell(
+                  onTap: () => widget.onScanTable(23),
+                  borderRadius: BorderRadius.circular(AppRadius.xl),
+                  child: AspectRatio(
+                    aspectRatio: 1,
+                    child: Container(
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: <Color>[
+                            Color(0xFF1F242D),
+                            Color(0xFF2D3442),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(AppRadius.xl),
+                      ),
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          Positioned.fill(
+                            child: Padding(
+                              padding: const EdgeInsets.all(22),
+                              child: CustomPaint(
+                                painter: ViewfinderCornerPainter(),
+                              ),
+                            ),
+                          ),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: AppColors.white.withValues(alpha: 0.10),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.qr_code_scanner_rounded,
+                                  size: 46,
+                                  color: AppColors.white,
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.md),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 7,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppColors.rosePrimary,
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.pill),
+                                ),
+                                child: const Text(
+                                  'Ketuk kamera • Scan Meja #23',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.white,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _tableController,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          hintText: 'Masukkan nomor meja (cth. 23)',
+                          fillColor: AppColors.slate100,
+                          errorText: _tableError,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    FilledButton(
+                      onPressed: _submitManualTable,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(74, 44),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                      ),
+                      child: const Text('Masuk'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton(
+                    onPressed: widget.onEnterWithoutTable,
+                    child: const Text("Haven't Got a table yet?"),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          TextButton(
+            onPressed: widget.onOpenLoginWithEmail,
+            child: const Text('Login with email'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// 3. Login with Email
+// ============================================================================
+class AuthLoginPreview extends StatefulWidget {
+  const AuthLoginPreview({
+    super.key,
+    required this.isOffline,
+    required this.currentEmail,
+    required this.currentRole,
+    required this.onAuthenticate,
+    required this.onBackToEntry,
+    required this.onRetryOffline,
+    this.onLongPressLogo,
+  });
+
+  final bool isOffline;
+  final String? currentEmail;
+  final PreviewUserRole currentRole;
+  final PreviewAuthResult? Function(String email, String password)
+      onAuthenticate;
+  final VoidCallback onBackToEntry;
+  final VoidCallback onRetryOffline;
+  final VoidCallback? onLongPressLogo;
+
+  @override
+  State<AuthLoginPreview> createState() => _AuthLoginPreviewState();
+}
+
+class _AuthLoginPreviewState extends State<AuthLoginPreview> {
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  bool _isRegisterMode = false;
+  bool _obscurePassword = true;
+  String? _errorText;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  void _fillAndClose(BuildContext sheetContext, String email, String password) {
+    Navigator.of(sheetContext).pop();
+    setState(() {
+      _emailController.text = email;
+      _passwordController.text = password;
+      _errorText = null;
+    });
+  }
+
+  void _showDemoAccountsSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.lg,
+            AppSpacing.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Pilih Akun Akses',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.rosePrimaryDark,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Ketuk untuk mengisi otomatis form login.',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: AppColors.blushSoft,
+                  child: Icon(
+                    Icons.point_of_sale_rounded,
+                    color: AppColors.rosePrimaryDark,
+                  ),
+                ),
+                title: const Text(
+                  'Mode Kasir',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text('kasir@gmail.com • kasir123'),
+                onTap: () => _fillAndClose(
+                  sheetContext,
+                  PreviewTestAccounts.cashierEmail,
+                  PreviewTestAccounts.cashierPassword,
+                ),
+              ),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: AppColors.blushSoft,
+                  child: Icon(
+                    Icons.soup_kitchen_rounded,
+                    color: AppColors.rosePrimaryDark,
+                  ),
+                ),
+                title: const Text(
+                  'Mode Dapur',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text('dapur@gmail.com • dapur123'),
+                onTap: () => _fillAndClose(
+                  sheetContext,
+                  PreviewTestAccounts.kitchenEmail,
+                  PreviewTestAccounts.kitchenPassword,
+                ),
+              ),
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: AppColors.slate100,
+                  child: Icon(
+                    Icons.person_outline_rounded,
+                    color: AppColors.slate700,
+                  ),
+                ),
+                title: const Text(
+                  'Pengunjung Biasa',
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                subtitle: const Text('pengunjung@gmail.com • user123'),
+                onTap: () => _fillAndClose(
+                  sheetContext,
+                  PreviewTestAccounts.guestSampleEmail,
+                  PreviewTestAccounts.guestSamplePassword,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  void _submit() {
+    final result = widget.onAuthenticate(
+      _emailController.text,
+      _passwordController.text,
+    );
+    if (result != null && !result.isSuccess) {
+      setState(() => _errorText = result.errorMessage);
+    } else {
+      setState(() => _errorText = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.xl,
+      ),
+      child: Column(
+        children: [
+          WeCafeHeader(
+            badgeMode: WeCafeHeaderBadgeMode.none,
+            onBack: widget.onBackToEntry,
+            onLongPressLogo: widget.onLongPressLogo,
+          ),
+          if (widget.isOffline) ...[
+            const SizedBox(height: AppSpacing.sm),
+            OfflineStatusBanner(onRetry: widget.onRetryOffline),
+          ],
+          const SizedBox(height: AppSpacing.xl),
+          Container(
+            width: double.infinity,
+            constraints: const BoxConstraints(maxWidth: 400),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.xl,
+              vertical: AppSpacing.xl,
+            ),
+            decoration: BoxDecoration(
+              color: AppColors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: AppColors.border),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.rosePrimary.withValues(alpha: 0.10),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  _isRegisterMode ? 'Sign Up with Email' : 'Login with Email',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.rosePrimaryDark,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                const Padding(
+                  padding: EdgeInsets.only(left: 6, bottom: 4),
+                  child: Text(
+                    'email',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.rosePrimaryDark,
+                    ),
+                  ),
+                ),
+                TextField(
+                  controller: _emailController,
+                  keyboardType: TextInputType.emailAddress,
+                  decoration: const InputDecoration(
+                    hintText: 'email@contoh.com',
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                const Padding(
+                  padding: EdgeInsets.only(left: 6, bottom: 4),
+                  child: Text(
+                    'password',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.rosePrimaryDark,
+                    ),
+                  ),
+                ),
+                TextField(
+                  controller: _passwordController,
+                  obscureText: _obscurePassword,
+                  decoration: InputDecoration(
+                    hintText: '••••••••',
+                    suffixIcon: IconButton(
+                      onPressed: () {
+                        setState(() => _obscurePassword = !_obscurePassword);
+                      },
+                      icon: Icon(
+                        _obscurePassword
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        size: 18,
+                        color: AppColors.slate700,
+                      ),
+                    ),
+                  ),
+                ),
+                if (_errorText != null) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    _errorText!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.error,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      _isRegisterMode
+                          ? 'already have account? '
+                          : "haven't sign in yet? ",
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontStyle: FontStyle.italic,
+                        color: AppColors.rosePrimary,
+                      ),
+                    ),
+                    GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _isRegisterMode = !_isRegisterMode;
+                          _errorText = null;
+                        });
+                      },
+                      child: Text(
+                        _isRegisterMode ? 'Login here' : 'Sign in here',
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontStyle: FontStyle.italic,
+                          fontWeight: FontWeight.w700,
+                          decoration: TextDecoration.underline,
+                          decorationColor: AppColors.rosePrimaryDark,
+                          color: AppColors.rosePrimaryDark,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Center(
+                  child: SizedBox(
+                    width: 140,
+                    height: 40,
+                    child: ElevatedButton(
+                      onPressed: _submit,
+                      child: const Text('DONE'),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          TextButton(
+            onPressed: widget.onBackToEntry,
+            child: const Text('Kembali ke Scan QR'),
+          ),
+          TextButton(
+            onPressed: _showDemoAccountsSheet,
+            style: TextButton.styleFrom(
+              foregroundColor: AppColors.textSecondary,
+              textStyle: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            child: const Text('Gunakan akun akses cepat'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// 4. Customer Dashboard (`NoTable Mode.png` & `HaveTable Dashboard.png`)
+// ============================================================================
+class LandingDashboardPreview extends StatelessWidget {
+  const LandingDashboardPreview({
+    super.key,
+    required this.tableNumber,
+    required this.loggedInEmail,
+    required this.isOffline,
+    required this.onTapTableBadge,
+    required this.onOpenAuth,
+    required this.onOpenHistory,
+    required this.onOpenMaps,
+    required this.onWriteReview,
+    required this.onOrderHere,
+    required this.onRetryOffline,
+    this.onLongPressLogo,
+  });
+
+  final int? tableNumber;
+  final String? loggedInEmail;
+  final bool isOffline;
+  final VoidCallback onTapTableBadge;
+  final VoidCallback onOpenAuth;
+  final VoidCallback onOpenHistory;
+  final VoidCallback onOpenMaps;
+  final VoidCallback onWriteReview;
+  final VoidCallback onOrderHere;
+  final VoidCallback onRetryOffline;
+  final VoidCallback? onLongPressLogo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                WeCafeHeader(
+                  badgeMode: WeCafeHeaderBadgeMode.table,
+                  tableNumber: tableNumber,
+                  onTapBadge: onTapTableBadge,
+                  onLongPressLogo: onLongPressLogo,
+                  trailingActions: [
+                    if (tableNumber != null)
+                      IconButton(
+                        onPressed: onOpenHistory,
+                        icon: const Icon(
+                          Icons.receipt_long_rounded,
+                          color: AppColors.rosePrimaryDark,
+                          size: 21,
+                        ),
+                        tooltip: 'Riwayat Pesanan',
+                      ),
+                    IconButton(
+                      onPressed: onOpenAuth,
+                      icon: Icon(
+                        loggedInEmail != null
+                            ? Icons.person_rounded
+                            : Icons.person_outline_rounded,
+                        color: AppColors.rosePrimaryDark,
+                        size: 22,
+                      ),
+                      tooltip: loggedInEmail ?? 'Login with email',
+                    ),
+                  ],
+                ),
+                if (isOffline) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  OfflineStatusBanner(onRetry: onRetryOffline),
+                ],
+                const SizedBox(height: AppSpacing.xs),
+                const Text(
+                  'WeCafe here!',
+                  style: TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.rosePrimaryDark,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                // Card 1: Intro + Real Cafe Photo
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'WeCafe is a comfort zone for anyone who want to chill out with some friend or WFC (Work From Cafe), with many variation of our drinks, main courses, and snacks making WeCafe a perfect spot to enjoy your time.',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.48,
+                          color: AppColors.rosePrimaryDark,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Stack(
+                        children: [
+                          WeCafePhotoBox(
+                            imageUrl: PreviewCafeLocation.heroImageUrl,
+                            fallbackIcon: Icons.local_cafe_rounded,
+                            fallbackBg: AppColors.blushSoft,
+                            width: double.infinity,
+                            height: 174,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(14),
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: <Color>[
+                                      Colors.transparent,
+                                      Colors.black.withValues(alpha: 0.45),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          Positioned(
+                            left: 12,
+                            bottom: 12,
+                            right: 12,
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.rosePrimary,
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.pill,
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'WeCafe • Since 2022',
+                                    style: TextStyle(
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                      color: AppColors.white,
+                                    ),
+                                  ),
+                                ),
+                                const Text(
+                                  'Teknik Unhas',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.white,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                // Card 2: Story + Kampus Teknik Unhas Map Card + alternative link gmaps
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        "WeCafe is already here since 2022, and keep growing 'till what we have now. Come and get the comfort zone you need around Kampus Teknik Unhas!",
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.48,
+                          color: AppColors.rosePrimaryDark,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      TeknikUnhasMapCard(onOpenMaps: onOpenMaps),
+                      const SizedBox(height: AppSpacing.sm),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          GestureDetector(
+                            onTap: onOpenMaps,
+                            child: const Text(
+                              'alternative link gmaps',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontStyle: FontStyle.italic,
+                                decoration: TextDecoration.underline,
+                                decorationColor: AppColors.linkBlue,
+                                color: AppColors.linkBlue,
+                              ),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: onWriteReview,
+                            icon: const Icon(
+                              Icons.star_outline_rounded,
+                              size: 16,
+                            ),
+                            label: const Text('Tulis Review'),
+                          ),
+                        ],
+                      ),
+                      const Divider(height: AppSpacing.lg),
+                      const Text(
+                        PreviewCafeLocation.address,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          height: 1.45,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Mon–Fri 08:00 AM–10:00 PM  •  Sat–Sun 09:00 AM–11:00 PM',
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.rosePrimaryDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        WeCafeBottomPillBar(
+          child: ElevatedButton.icon(
+            onPressed: onOrderHere,
+            icon: const Icon(Icons.add_rounded, size: 22),
+            label: const Text('Order here'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ============================================================================
+// 5. Menu Catalog (`HaveTable Order Menu.png`)
+// ============================================================================
+class MenuCatalogPreview extends StatelessWidget {
+  const MenuCatalogPreview({
+    super.key,
+    required this.tableNumber,
+    required this.categories,
+    required this.selectedCategory,
+    required this.searchQuery,
+    required this.menus,
+    required this.cart,
+    required this.cartTotalCount,
+    required this.cartTotalPrice,
+    required this.isOffline,
+    required this.onTapTableBadge,
+    required this.onOpenInfo,
+    required this.onOpenHistory,
+    required this.onSelectCategory,
+    required this.onSearchChanged,
+    required this.onUpdateQuantity,
+    required this.onOpenCart,
+    required this.onRetryOffline,
+    this.onLongPressLogo,
+  });
+
+  final int tableNumber;
+  final List<String> categories;
+  final String selectedCategory;
+  final String searchQuery;
+  final List<PreviewMenuItem> menus;
+  final List<PreviewCartItem> cart;
+  final int cartTotalCount;
+  final int cartTotalPrice;
+  final bool isOffline;
+  final VoidCallback onTapTableBadge;
+  final VoidCallback onOpenInfo;
+  final VoidCallback onOpenHistory;
+  final ValueChanged<String> onSelectCategory;
+  final ValueChanged<String> onSearchChanged;
+  final void Function(PreviewMenuItem menu, int delta) onUpdateQuantity;
+  final VoidCallback onOpenCart;
+  final VoidCallback onRetryOffline;
+  final VoidCallback? onLongPressLogo;
+
+  int _qtyFor(String menuId) {
+    for (final item in cart) {
+      if (item.menu.id == menuId) return item.quantity;
+    }
+    return 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final normalizedQuery = searchQuery.trim().toLowerCase();
+    final filteredMenus = menus.where((menu) {
+      final matchesCategory = normalizedQuery.isNotEmpty
+          ? true
+          : menu.category == selectedCategory;
+      final matchesQuery = normalizedQuery.isEmpty ||
+          menu.name.toLowerCase().contains(normalizedQuery) ||
+          menu.category.toLowerCase().contains(normalizedQuery);
+      return matchesCategory && matchesQuery;
+    }).toList();
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.xs,
+            AppSpacing.lg,
+            0,
+          ),
+          child: WeCafeHeader(
+            badgeMode: WeCafeHeaderBadgeMode.table,
+            tableNumber: tableNumber,
+            onTapBadge: onTapTableBadge,
+            onLongPressLogo: onLongPressLogo,
+            trailingActions: [
+              IconButton(
+                onPressed: onOpenInfo,
+                icon: const Icon(
+                  Icons.info_outline_rounded,
+                  color: AppColors.rosePrimaryDark,
+                  size: 20,
+                ),
+                tooltip: 'Info Kafe',
+              ),
+              IconButton(
+                onPressed: onOpenHistory,
+                icon: const Icon(
+                  Icons.receipt_long_rounded,
+                  color: AppColors.rosePrimaryDark,
+                  size: 20,
+                ),
+                tooltip: 'Riwayat',
+              ),
+            ],
+          ),
+        ),
+        if (isOffline)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xs,
+              AppSpacing.lg,
+              AppSpacing.xs,
+            ),
+            child: OfflineStatusBanner(onRetry: onRetryOffline),
+          ),
+        const WeCafeSectionTitleBar(title: 'Menu'),
+        Container(
+          width: double.infinity,
+          color: AppColors.blushCard,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: categories.map((category) {
+                final isSelected = category == selectedCategory;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: GestureDetector(
+                    onTap: () => onSelectCategory(category),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 160),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? AppColors.blushCardStrong
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(AppRadius.md),
+                      ),
+                      child: Text(
+                        category,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight:
+                              isSelected ? FontWeight.w800 : FontWeight.w700,
+                          color: AppColors.rosePrimaryDark,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.sm,
+            AppSpacing.lg,
+            AppSpacing.sm,
+          ),
+          child: TextFormField(
+            initialValue: searchQuery,
+            onChanged: onSearchChanged,
+            decoration: InputDecoration(
+              hintText: 'Cari menu favorit Anda...',
+              fillColor: AppColors.white,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                borderSide: const BorderSide(color: AppColors.border),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(AppRadius.pill),
+                borderSide: const BorderSide(
+                  color: AppColors.rosePrimaryDark,
+                  width: 1.5,
+                ),
+              ),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                size: 18,
+                color: AppColors.rosePrimaryDark,
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md,
+                vertical: 9,
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: filteredMenus.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: EmptyErrorView.empty(
+                    title: 'Menu Tidak Ditemukan',
+                    message: 'Tidak ada menu yang cocok dengan "$searchQuery".',
+                    icon: Icons.search_off_rounded,
+                  ),
+                )
+              : GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    0,
+                    AppSpacing.lg,
+                    AppSpacing.lg,
+                  ),
+                  itemCount: filteredMenus.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: AppSpacing.md,
+                    crossAxisSpacing: AppSpacing.md,
+                    mainAxisExtent: 200,
+                  ),
+                  itemBuilder: (context, index) {
+                    final menu = filteredMenus[index];
+                    final qty = _qtyFor(menu.id);
+                    return _FigmaMenuCard(
+                      menu: menu,
+                      quantityInCart: qty,
+                      onIncrement: () => onUpdateQuantity(menu, 1),
+                      onDecrement: () => onUpdateQuantity(menu, -1),
+                    );
+                  },
+                ),
+        ),
+        WeCafeBottomPillBar(
+          child: ElevatedButton(
+            onPressed: onOpenCart,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.shopping_cart_rounded, size: 19),
+                const SizedBox(width: AppSpacing.sm),
+                Text(
+                  cartTotalCount > 0
+                      ? 'Checkout ($cartTotalCount • ${CurrencyText.format(cartTotalPrice, symbol: 'Rp. ')})'
+                      : 'Checkout',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _FigmaMenuCard extends StatelessWidget {
+  const _FigmaMenuCard({
+    required this.menu,
+    required this.quantityInCart,
+    required this.onIncrement,
+    required this.onDecrement,
+  });
+
+  final PreviewMenuItem menu;
+  final int quantityInCart;
+  final VoidCallback onIncrement;
+  final VoidCallback onDecrement;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: quantityInCart > 0 ? AppColors.rosePrimary : AppColors.border,
+          width: quantityInCart > 0 ? 1.5 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.rosePrimary.withValues(alpha: 0.08),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                WeCafePhotoBox(
+                  imageUrl: menu.imageUrl,
+                  fallbackIcon: menu.icon,
+                  fallbackBg: menu.swatchColor,
+                  width: double.infinity,
+                  height: double.infinity,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                Positioned(
+                  top: 6,
+                  left: 6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.white.withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Text(
+                      menu.category,
+                      style: const TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.rosePrimaryDark,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            menu.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: AppColors.rosePrimaryDark,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: CurrencyText(
+                  menu.price,
+                  symbol: 'Rp. ',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.rosePrimaryDark,
+                  ),
+                ),
+              ),
+              if (quantityInCart == 0)
+                InkWell(
+                  onTap: onIncrement,
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: AppColors.rosePrimaryDark,
+                        width: 1.5,
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.add_rounded,
+                      size: 15,
+                      color: AppColors.rosePrimaryDark,
+                    ),
+                  ),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.blushSoft,
+                    borderRadius: BorderRadius.circular(AppRadius.pill),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      InkWell(
+                        onTap: onDecrement,
+                        child: const Icon(
+                          Icons.remove_rounded,
+                          size: 14,
+                          color: AppColors.rosePrimaryDark,
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: Text(
+                          '$quantityInCart',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.rosePrimaryDark,
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: onIncrement,
+                        child: const Icon(
+                          Icons.add_rounded,
+                          size: 14,
+                          color: AppColors.rosePrimaryDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// 6. Your Order & Your Bill (`HaveTable Bills and Pay.png` #1)
+// ============================================================================
+class CartAndBillPreview extends StatelessWidget {
+  const CartAndBillPreview({
+    super.key,
+    required this.tableNumber,
+    required this.items,
+    required this.totalPrice,
+    required this.isOffline,
+    required this.onTapTableBadge,
+    required this.onBackToMenu,
+    required this.onUpdateQuantity,
+    required this.onUpdateNotes,
+    required this.onPayNow,
+    required this.onRetryOffline,
+    this.onLongPressLogo,
+  });
+
+  final int tableNumber;
+  final List<PreviewCartItem> items;
+  final int totalPrice;
+  final bool isOffline;
+  final VoidCallback onTapTableBadge;
+  final VoidCallback onBackToMenu;
+  final void Function(PreviewMenuItem menu, int delta) onUpdateQuantity;
+  final void Function(String menuId, String notes) onUpdateNotes;
+  final VoidCallback onPayNow;
+  final VoidCallback onRetryOffline;
+  final VoidCallback? onLongPressLogo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.xs,
+            AppSpacing.lg,
+            0,
+          ),
+          child: WeCafeHeader(
+            badgeMode: WeCafeHeaderBadgeMode.table,
+            tableNumber: tableNumber,
+            onTapBadge: onTapTableBadge,
+            onBack: onBackToMenu,
+            onLongPressLogo: onLongPressLogo,
+          ),
+        ),
+        if (isOffline)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xs,
+              AppSpacing.lg,
+              AppSpacing.xs,
+            ),
+            child: OfflineStatusBanner(onRetry: onRetryOffline),
+          ),
+        const WeCafeSectionTitleBar(title: 'Your Order'),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: items.isEmpty
+                ? EmptyErrorView.empty(
+                    title: 'Keranjang Masih Kosong',
+                    message: 'Tambahkan menu favorit Anda terlebih dahulu.',
+                    icon: Icons.shopping_cart_outlined,
+                    actionLabel: 'Lihat Menu',
+                    onAction: onBackToMenu,
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      ...items.map((item) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                          child: Container(
+                            padding: const EdgeInsets.all(AppSpacing.md),
+                            decoration: BoxDecoration(
+                              color: AppColors.white,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: AppColors.border),
+                            ),
+                            child: Column(
+                              children: [
+                                Row(
+                                  children: [
+                                    WeCafePhotoBox(
+                                      imageUrl: item.menu.imageUrl,
+                                      fallbackIcon: item.menu.icon,
+                                      fallbackBg: item.menu.swatchColor,
+                                      width: 64,
+                                      height: 54,
+                                      borderRadius: BorderRadius.circular(12),
+                                      fallbackIconSize: 26,
+                                    ),
+                                    const SizedBox(width: AppSpacing.md),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            item.menu.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w800,
+                                              color: AppColors.rosePrimaryDark,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          CurrencyText(
+                                            item.menu.price,
+                                            symbol: 'Rp. ',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: AppColors.rosePrimaryDark,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.blushBg,
+                                        borderRadius: BorderRadius.circular(
+                                          AppRadius.pill,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          InkWell(
+                                            onTap: () =>
+                                                onUpdateQuantity(item.menu, -1),
+                                            child: const Icon(
+                                              Icons.remove_rounded,
+                                              size: 16,
+                                              color: AppColors.rosePrimaryDark,
+                                            ),
+                                          ),
+                                          Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                            ),
+                                            child: Text(
+                                              '${item.quantity}',
+                                              style: const TextStyle(
+                                                fontSize: 13,
+                                                fontWeight: FontWeight.w800,
+                                                color:
+                                                    AppColors.rosePrimaryDark,
+                                              ),
+                                            ),
+                                          ),
+                                          InkWell(
+                                            onTap: () =>
+                                                onUpdateQuantity(item.menu, 1),
+                                            child: const Icon(
+                                              Icons.add_rounded,
+                                              size: 16,
+                                              color: AppColors.rosePrimaryDark,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: AppSpacing.sm),
+                                TextFormField(
+                                  key: ValueKey('cart-note-${item.menu.id}'),
+                                  initialValue: item.notes,
+                                  onChanged: (val) =>
+                                      onUpdateNotes(item.menu.id, val),
+                                  style: const TextStyle(fontSize: 12),
+                                  decoration: InputDecoration(
+                                    hintText:
+                                        'Catatan opsional (mis. Less ice)',
+                                    fillColor: AppColors.blushSurface,
+                                    prefixIcon: const Icon(
+                                      Icons.edit_note_rounded,
+                                      size: 17,
+                                      color: AppColors.rosePrimaryDark,
+                                    ),
+                                    contentPadding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                      vertical: 8,
+                                    ),
+                                    enabledBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.md,
+                                      ),
+                                      borderSide: const BorderSide(
+                                        color: AppColors.border,
+                                      ),
+                                    ),
+                                    focusedBorder: OutlineInputBorder(
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.md,
+                                      ),
+                                      borderSide: const BorderSide(
+                                        color: AppColors.rosePrimaryDark,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                      const SizedBox(height: AppSpacing.xs),
+                      Container(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        decoration: BoxDecoration(
+                          color: AppColors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: AppColors.border),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Your Bill',
+                              style: TextStyle(
+                                fontSize: 17,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.rosePrimaryDark,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            ...items.map((item) {
+                              final lineTotal = item.menu.price * item.quantity;
+                              return Padding(
+                                padding: const EdgeInsets.only(bottom: 8),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      flex: 4,
+                                      child: Text(
+                                        item.menu.name,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.rosePrimaryDark,
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(
+                                      width: 38,
+                                      child: Text(
+                                        '${item.quantity}pcs',
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: AppColors.rosePrimaryDark,
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      flex: 2,
+                                      child: Text(
+                                        '*${CurrencyText.format(item.menu.price, symbol: '')}',
+                                        textAlign: TextAlign.right,
+                                        style: const TextStyle(
+                                          fontSize: 11.5,
+                                          color: AppColors.rosePrimaryDark,
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      flex: 3,
+                                      child: CurrencyText(
+                                        lineTotal,
+                                        symbol: 'Rp. ',
+                                        textAlign: TextAlign.right,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.rosePrimaryDark,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            }),
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: Divider(
+                                color: AppColors.cameraAlertRed,
+                                thickness: 1.5,
+                              ),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'TOTAL',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.rosePrimaryDark,
+                                  ),
+                                ),
+                                CurrencyText(
+                                  totalPrice,
+                                  symbol: 'Rp.',
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.rosePrimaryDark,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+        if (items.isNotEmpty)
+          WeCafeBottomPillBar(
+            child: ElevatedButton(
+              onPressed: onPayNow,
+              child: const Text('PAY NOW'),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+// ============================================================================
+// 7. Payment (`HaveTable Bills and Pay.png` #3)
+// ============================================================================
+class PaymentPreview extends StatelessWidget {
+  const PaymentPreview({
+    super.key,
+    required this.tableNumber,
+    required this.paymentMethod,
+    required this.totalPrice,
+    required this.itemCount,
+    required this.isOffline,
+    required this.onTapTableBadge,
+    required this.onBackToCart,
+    required this.onSwitchMethod,
+    required this.onConfirmPayment,
+    required this.onRetryOffline,
+    this.onLongPressLogo,
+  });
+
+  final int tableNumber;
+  final String paymentMethod;
+  final int totalPrice;
+  final int itemCount;
+  final bool isOffline;
+  final VoidCallback onTapTableBadge;
+  final VoidCallback onBackToCart;
+  final ValueChanged<String> onSwitchMethod;
+  final VoidCallback onConfirmPayment;
+  final VoidCallback onRetryOffline;
+  final VoidCallback? onLongPressLogo;
+
+  @override
+  Widget build(BuildContext context) {
+    final isQris = paymentMethod.toLowerCase() == 'qris';
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.xs,
+            AppSpacing.lg,
+            0,
+          ),
+          child: WeCafeHeader(
+            badgeMode: WeCafeHeaderBadgeMode.table,
+            tableNumber: tableNumber,
+            onTapBadge: onTapTableBadge,
+            onBack: onBackToCart,
+            onLongPressLogo: onLongPressLogo,
+          ),
+        ),
+        if (isOffline)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xs,
+              AppSpacing.lg,
+              AppSpacing.xs,
+            ),
+            child: OfflineStatusBanner(onRetry: onRetryOffline),
+          ),
+        const WeCafeSectionTitleBar(title: 'Payment'),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: AppColors.blushSoft,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _PayMethodToggle(
+                          label: 'Qris',
+                          selected: isQris,
+                          onTap: () => onSwitchMethod('Qris'),
+                        ),
+                        const SizedBox(width: 4),
+                        _PayMethodToggle(
+                          label: 'Cash',
+                          selected: !isQris,
+                          onTap: () => onSwitchMethod('Cash'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: isQris
+                      ? InkWell(
+                          onTap: onConfirmPayment,
+                          borderRadius: BorderRadius.circular(18),
+                          child: AspectRatio(
+                            aspectRatio: 1,
+                            child: Container(
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: <Color>[
+                                    Color(0xFF1F242D),
+                                    Color(0xFF2D3442),
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(18),
+                              ),
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Positioned.fill(
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(20),
+                                      child: CustomPaint(
+                                        painter: ViewfinderCornerPainter(),
+                                      ),
+                                    ),
+                                  ),
+                                  Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        padding: const EdgeInsets.all(14),
+                                        decoration: BoxDecoration(
+                                          color: AppColors.white
+                                              .withValues(alpha: 0.12),
+                                          borderRadius:
+                                              BorderRadius.circular(18),
+                                        ),
+                                        child: const Icon(
+                                          Icons.qr_code_2_rounded,
+                                          size: 64,
+                                          color: AppColors.white,
+                                        ),
+                                      ),
+                                      const SizedBox(height: AppSpacing.md),
+                                      const Text(
+                                        'Scan QRIS Pembayaran',
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                          color: AppColors.white,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Ketuk layar atau tombol di bawah untuk kirim ke kasir',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: AppColors.white
+                                              .withValues(alpha: 0.78),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        )
+                      : Column(
+                          children: [
+                            Container(
+                              width: 72,
+                              height: 72,
+                              decoration: const BoxDecoration(
+                                color: AppColors.blushSoft,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.payments_outlined,
+                                size: 36,
+                                color: AppColors.rosePrimaryDark,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.md),
+                            const Text(
+                              'Bayar Tunai (Cash) ke Kasir',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.rosePrimaryDark,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.xs),
+                            Text(
+                              'Kirim pesanan Meja #${tableNumber.toString().padLeft(2, '0')} ($itemCount item) lalu lakukan pembayaran di meja kasir.',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Your Bill',
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w900,
+                          color: AppColors.rosePrimaryDark,
+                        ),
+                      ),
+                      CurrencyText(
+                        totalPrice,
+                        symbol: 'Rp.',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.rosePrimaryDark,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        WeCafeBottomPillBar(
+          child: ElevatedButton.icon(
+            onPressed: onConfirmPayment,
+            icon: const Icon(Icons.check_circle_outline_rounded, size: 19),
+            label: Text('Kirim Pesanan ($paymentMethod)'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PayMethodToggle extends StatelessWidget {
+  const _PayMethodToggle({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.rosePrimary : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.pill),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: selected ? AppColors.white : AppColors.rosePrimaryDark,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ============================================================================
+// 8. Customer Order Status & History (Clean Customer View)
+// ============================================================================
+class CustomerOrderStatusPreview extends StatelessWidget {
+  const CustomerOrderStatusPreview({
+    super.key,
+    required this.order,
+    required this.isOffline,
+    required this.onTapTableBadge,
+    required this.onOrderMore,
+    required this.onViewHistory,
+    required this.onRetryOffline,
+    this.onLongPressLogo,
+  });
+
+  final PreviewOrderModel order;
+  final bool isOffline;
+  final VoidCallback onTapTableBadge;
+  final VoidCallback onOrderMore;
+  final VoidCallback onViewHistory;
+  final VoidCallback onRetryOffline;
+  final VoidCallback? onLongPressLogo;
+
+  int get _stageIndex {
+    if (order.kitchenCompleted || order.status.toLowerCase() == 'paid') {
+      return 2;
+    }
+    if (order.isPaid || order.status.toLowerCase() == 'preparing') {
+      return 1;
+    }
+    return 0;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const stageLabels = <String>[
+      'Menunggu Kasir',
+      'Diproses Dapur',
+      'Siap Diambil',
+    ];
+
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xs,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                WeCafeHeader(
+                  badgeMode: WeCafeHeaderBadgeMode.table,
+                  tableNumber: order.tableNumber,
+                  onTapBadge: onTapTableBadge,
+                  onLongPressLogo: onLongPressLogo,
+                  trailingActions: [
+                    IconButton(
+                      onPressed: onViewHistory,
+                      icon: const Icon(
+                        Icons.receipt_long_rounded,
+                        color: AppColors.rosePrimaryDark,
+                      ),
+                    ),
+                  ],
+                ),
+                if (isOffline) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  OfflineStatusBanner(onRetry: onRetryOffline),
+                ],
+                const SizedBox(height: AppSpacing.xs),
+                const Text(
+                  'Order Status',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 21,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.rosePrimaryDark,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'TABLE ${order.paddedTable}',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w900,
+                                  color: AppColors.rosePrimaryDark,
+                                ),
+                              ),
+                              Text(
+                                '${order.paymentMethod} • ${order.isPaid ? 'Pembayaran Lunas' : 'Menunggu Pembayaran'}',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                          StatusBadge(status: order.status),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Row(
+                        children: List.generate(stageLabels.length, (index) {
+                          final completed = _stageIndex >= index;
+                          return Expanded(
+                            child: Column(
+                              children: [
+                                Container(
+                                  height: 6,
+                                  margin: EdgeInsets.only(
+                                    right:
+                                        index < stageLabels.length - 1 ? 6 : 0,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: completed
+                                        ? AppColors.rosePrimary
+                                        : AppColors.blushSoft,
+                                    borderRadius:
+                                        BorderRadius.circular(AppRadius.pill),
+                                  ),
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  stageLabels[index],
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: completed
+                                        ? FontWeight.w800
+                                        : FontWeight.w500,
+                                    color: completed
+                                        ? AppColors.rosePrimaryDark
+                                        : AppColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }),
+                      ),
+                      const Divider(height: AppSpacing.xl),
+                      ...order.items.map(
+                        (line) => Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      '${line.quantity}x ${line.menuName}',
+                                      style: const TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                  ),
+                                  CurrencyText(
+                                    line.price * line.quantity,
+                                    symbol: 'Rp. ',
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.rosePrimaryDark,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (line.notes.isNotEmpty)
+                                Text(
+                                  'Catatan: ${line.notes}',
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontStyle: FontStyle.italic,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const Divider(height: AppSpacing.xl),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'TOTAL',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.rosePrimaryDark,
+                            ),
+                          ),
+                          CurrencyText(
+                            order.totalPrice,
+                            symbol: 'Rp.',
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w900,
+                              color: AppColors.rosePrimaryDark,
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (order.status.toLowerCase() == 'paid' ||
+                          order.kitchenCompleted) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        Container(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          decoration: BoxDecoration(
+                            color: AppColors.statusPaidBg,
+                            borderRadius: BorderRadius.circular(AppRadius.lg),
+                            border:
+                                Border.all(color: AppColors.statusPaidBorder),
+                          ),
+                          child: const Row(
+                            children: [
+                              Icon(
+                                Icons.check_circle_rounded,
+                                color: AppColors.statusPaidText,
+                                size: 20,
+                              ),
+                              SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  'Pesanan kamu sudah siap! Silakan ambil di konter.',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.statusPaidText,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        WeCafeBottomPillBar(
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: onViewHistory,
+                  child: const Text('History'),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                flex: 2,
+                child: ElevatedButton.icon(
+                  onPressed: onOrderMore,
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('Order More'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class CustomerOrderHistoryPreview extends StatelessWidget {
+  const CustomerOrderHistoryPreview({
+    super.key,
+    required this.tableNumber,
+    required this.orders,
+    required this.isOffline,
+    required this.onTapTableBadge,
+    required this.onBack,
+    required this.onSelectOrder,
+    required this.onRetryOffline,
+    this.onLongPressLogo,
+  });
+
+  final int? tableNumber;
+  final List<PreviewOrderModel> orders;
+  final bool isOffline;
+  final VoidCallback onTapTableBadge;
+  final VoidCallback onBack;
+  final ValueChanged<String> onSelectOrder;
+  final VoidCallback onRetryOffline;
+  final VoidCallback? onLongPressLogo;
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.xs,
+        AppSpacing.lg,
+        AppSpacing.xl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          WeCafeHeader(
+            badgeMode: WeCafeHeaderBadgeMode.table,
+            tableNumber: tableNumber,
+            onTapBadge: onTapTableBadge,
+            onBack: onBack,
+            onLongPressLogo: onLongPressLogo,
+          ),
+          if (isOffline) ...[
+            const SizedBox(height: AppSpacing.sm),
+            OfflineStatusBanner(onRetry: onRetryOffline),
+          ],
+          const SizedBox(height: AppSpacing.xs),
+          const Text(
+            'Order History',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.w900,
+              color: AppColors.rosePrimaryDark,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          ...orders.map((order) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.md),
+              child: InkWell(
+                onTap: () => onSelectOrder(order.id),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  decoration: BoxDecoration(
+                    color: AppColors.white,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            'Meja #${order.paddedTable}',
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.rosePrimaryDark,
+                            ),
+                          ),
+                          StatusBadge(status: order.status, compact: true),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        '${order.createdAtLabel} • ${order.paymentMethod}',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const Divider(height: AppSpacing.lg),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '${order.items.length} menu',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                          CurrencyText(
+                            order.totalPrice,
+                            symbol: 'Rp. ',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.rosePrimaryDark,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}

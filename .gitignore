@@ -46,3 +46,9 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# PLANS
+MEMBER1_PLAN.md
+
+lib/core/models/preview_mappers.dart 
+lib/core/models/models.dart

@@ -5,6 +5,8 @@ import 'package:wecafe/core/models/staff_profile.dart';
 import 'package:wecafe/design_system/app_theme.dart';
 import 'package:wecafe/features/cafe_info/presentation/screens/landing_screen.dart';
 import 'package:wecafe/features/cafe_info/presentation/screens/splash_screen.dart';
+import 'package:wecafe/features/catalog/presentation/screens/menu_catalog_screen.dart';
+import 'package:wecafe/features/catalog/presentation/screens/qr_scanner_screen.dart';
 
 /// Minimal authentication & RBAC snapshot consumed by [appRouterProvider].
 ///
@@ -189,34 +191,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/scan',
-        builder: (context, state) => _PhasePlaceholderScreen(
-          title: 'Scan QR Meja',
-          description:
-              'QR Scanner screen akan disambungkan ke QrEntryPreview + MobileScanner pada Fase 2 (Member 2).',
-          actions: [
-            OutlinedButton(
-              onPressed: () => context.go('/'),
-              child: const Text('Masuk Tanpa Meja (Landing)'),
-            ),
-            FilledButton(
-              onPressed: () => context.go('/?table=23'),
-              child: const Text('Simulasi Meja #23 (Landing)'),
-            ),
-          ],
-        ),
+        builder: (context, state) => const QrScannerScreen(),
       ),
       GoRoute(
         path: '/order',
-        builder: (context, state) {
-          final tableParam = state.uri.queryParameters['table'];
-          return _PhasePlaceholderScreen(
-            title: tableParam != null && tableParam.isNotEmpty
-                ? 'Menu Katalog • Meja #$tableParam'
-                : 'Menu Katalog',
-            description:
-                'Menu catalog screen akan disambungkan ke MenuCatalogPreview pada Fase 2 (Member 2).',
-          );
-        },
+        builder: (context, state) => MenuCatalogScreen(
+          tableNumber: _parsePositiveTableParam(
+            state.uri.queryParameters['table'],
+          ),
+        ),
       ),
       GoRoute(
         path: '/dapur',
@@ -281,12 +264,10 @@ class _PhasePlaceholderScreen extends StatelessWidget {
   const _PhasePlaceholderScreen({
     required this.title,
     required this.description,
-    this.actions = const <Widget>[],
   });
 
   final String title;
   final String description;
-  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
@@ -295,24 +276,10 @@ class _PhasePlaceholderScreen extends StatelessWidget {
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                description,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
-              if (actions.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.lg),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  alignment: WrapAlignment.center,
-                  children: actions,
-                ),
-              ],
-            ],
+          child: Text(
+            description,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyLarge,
           ),
         ),
       ),

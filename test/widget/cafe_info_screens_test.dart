@@ -4,10 +4,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:wecafe/app.dart';
 import 'package:wecafe/core/config/env.dart';
+import 'package:wecafe/core/models/menu_item.dart';
 import 'package:wecafe/core/router/app_router.dart';
 import 'package:wecafe/design_system/preview/customer_preview_views.dart';
 import 'package:wecafe/design_system/widgets/empty_error_view.dart';
 import 'package:wecafe/features/cafe_info/presentation/providers/cafe_info_providers.dart';
+import 'package:wecafe/features/catalog/data/menu_repository.dart';
+
+class _TestMenuRepository implements MenuRepository {
+  @override
+  Future<MenuFetchResult> fetchAvailableMenus() async {
+    return const MenuFetchResult(
+      menus: <MenuItem>[
+        MenuItem(
+          id: 'mc-1',
+          name: 'Italian Pasta Carbonara',
+          category: 'Main Course',
+          price: 45000,
+        ),
+      ],
+      isFromCache: false,
+    );
+  }
+
+  @override
+  Future<List<MenuItem>> getCachedMenus() async => const <MenuItem>[];
+}
 
 void main() {
   group('isConnectivityOffline', () {
@@ -53,7 +75,8 @@ void main() {
         await tester.tap(find.text('Mulai'));
         await tester.pumpAndSettle();
 
-        expect(find.text('Scan QR Meja'), findsOneWidget);
+        expect(find.byType(QrEntryPreview), findsOneWidget);
+        expect(find.text('Scan Your Table QR'), findsOneWidget);
       },
     );
 
@@ -91,7 +114,7 @@ void main() {
 
         await tester.tap(find.text('OK'));
         await tester.pumpAndSettle();
-        expect(find.text('Scan QR Meja'), findsOneWidget);
+        expect(find.byType(QrEntryPreview), findsOneWidget);
 
         // Return to Landing NoTable mode and tap table badge -> /scan
         router.go('/');
@@ -99,7 +122,7 @@ void main() {
 
         await tester.tap(find.text("Haven't got\na table\nnumber\nyet?"));
         await tester.pumpAndSettle();
-        expect(find.text('Scan QR Meja'), findsOneWidget);
+        expect(find.byType(QrEntryPreview), findsOneWidget);
 
         // Return to Landing NoTable mode and tap auth icon -> /auth
         router.go('/');
@@ -115,8 +138,11 @@ void main() {
       'LandingScreen HaveTable mode shows table badge, history icon, and navigates to /order and /orders/history',
       (WidgetTester tester) async {
         await tester.pumpWidget(
-          const ProviderScope(
-            child: WeCafeApp(),
+          ProviderScope(
+            overrides: [
+              menuRepositoryProvider.overrideWithValue(_TestMenuRepository()),
+            ],
+            child: const WeCafeApp(),
           ),
         );
         await tester.pumpAndSettle();
@@ -135,7 +161,8 @@ void main() {
         // Tap "Order here" -> /order?table=23
         await tester.tap(find.text('Order here'));
         await tester.pumpAndSettle();
-        expect(find.text('Menu Katalog • Meja #23'), findsOneWidget);
+        expect(find.byType(MenuCatalogPreview), findsOneWidget);
+        expect(find.text('23'), findsOneWidget);
 
         // Return to HaveTable Landing and tap History icon -> /orders/history
         router.go('/?table=23');

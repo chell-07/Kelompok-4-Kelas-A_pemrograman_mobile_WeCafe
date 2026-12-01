@@ -8,6 +8,7 @@ import 'package:wecafe/design_system/app_theme.dart';
 import 'package:wecafe/design_system/preview/customer_preview_views.dart';
 import 'package:wecafe/design_system/preview/shared_preview_widgets.dart';
 import 'package:wecafe/features/cafe_info/presentation/providers/cafe_info_providers.dart';
+import 'package:wecafe/features/catalog/presentation/controllers/table_controller.dart';
 
 /// Smart screen wrapping Member 1's [LandingDashboardPreview] at `/`.
 class LandingScreen extends ConsumerWidget {
@@ -57,8 +58,7 @@ class LandingScreen extends ConsumerWidget {
     }
   }
 
-  Future<void> _handleOrderHere(BuildContext context) async {
-    final activeTable = tableNumber;
+  Future<void> _handleOrderHere(BuildContext context, int? activeTable) async {
     if (activeTable == null) {
       final shouldOpenScanner = await showWeCafeNoTableDialog(context);
       if (shouldOpenScanner == true && context.mounted) {
@@ -71,6 +71,8 @@ class LandingScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final activeTableNumber =
+        tableNumber ?? ref.watch(tableControllerProvider).tableNumber;
     final isOffline = switch (ref.watch(cafeInfoOfflineProvider)) {
       AsyncData(:final value) => value,
       _ => false,
@@ -80,7 +82,7 @@ class LandingScreen extends ConsumerWidget {
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: LandingDashboardPreview(
-          tableNumber: tableNumber,
+          tableNumber: activeTableNumber,
           loggedInEmail: loggedInEmail,
           isOffline: isOffline,
           onTapTableBadge: () => context.go('/scan'),
@@ -102,7 +104,8 @@ class LandingScreen extends ConsumerWidget {
               failureMessage: 'Tidak dapat membuka halaman ulasan Google.',
             ),
           ),
-          onOrderHere: () => unawaited(_handleOrderHere(context)),
+          onOrderHere: () =>
+              unawaited(_handleOrderHere(context, activeTableNumber)),
           onRetryOffline: () => ref.invalidate(cafeInfoOfflineProvider),
         ),
       ),

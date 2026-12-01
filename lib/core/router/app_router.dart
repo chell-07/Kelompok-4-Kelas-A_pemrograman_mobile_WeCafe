@@ -7,6 +7,10 @@ import 'package:wecafe/features/cafe_info/presentation/screens/landing_screen.da
 import 'package:wecafe/features/cafe_info/presentation/screens/splash_screen.dart';
 import 'package:wecafe/features/catalog/presentation/screens/menu_catalog_screen.dart';
 import 'package:wecafe/features/catalog/presentation/screens/qr_scanner_screen.dart';
+import 'package:wecafe/features/checkout/presentation/screens/cart_sheet_screen.dart';
+import 'package:wecafe/features/checkout/presentation/screens/order_history_screen.dart';
+import 'package:wecafe/features/checkout/presentation/screens/order_status_screen.dart';
+import 'package:wecafe/features/checkout/presentation/screens/payment_screen.dart';
 
 /// Minimal authentication & RBAC snapshot consumed by [appRouterProvider].
 ///
@@ -209,41 +213,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               'Kitchen dashboard akan disambungkan ke KitchenDashboardPreview pada Fase 2 (Member 2).',
         ),
       ),
-      // Placeholder routes reserved for Member 3 (checkout & cashier).
       GoRoute(
         path: '/cart',
-        builder: (context, state) => const _PhasePlaceholderScreen(
-          title: 'Your Order',
-          description:
-              'Halaman keranjang & tagihan akan disambungkan ke CartAndBillPreview oleh Member 3.',
-        ),
+        builder: (context, state) => const CartSheetScreen(),
       ),
       GoRoute(
         path: '/payment',
-        builder: (context, state) => const _PhasePlaceholderScreen(
-          title: 'Payment (Cash / Qris)',
-          description:
-              'Halaman pembayaran akan disambungkan ke PaymentPreview oleh Member 3.',
-        ),
+        builder: (context, state) => const PaymentScreen(),
       ),
       GoRoute(
         path: '/order-status/:id',
-        builder: (context, state) {
-          final orderId = state.pathParameters['id'] ?? '-';
-          return _PhasePlaceholderScreen(
-            title: 'Status Pesanan #$orderId',
-            description:
-                'Pelacakan status realtime akan disambungkan ke CustomerOrderStatusPreview oleh Member 3.',
-          );
-        },
+        builder: (context, state) => OrderStatusScreen(
+          orderId: state.pathParameters['id'] ?? '',
+        ),
       ),
       GoRoute(
         path: '/orders/history',
-        builder: (context, state) => const _PhasePlaceholderScreen(
-          title: 'Riwayat Pesanan',
-          description:
-              'Riwayat pesanan akan disambungkan ke CustomerOrderHistoryPreview oleh Member 3.',
-        ),
+        builder: (context, state) => const OrderHistoryScreen(),
       ),
       GoRoute(
         path: '/kasir',

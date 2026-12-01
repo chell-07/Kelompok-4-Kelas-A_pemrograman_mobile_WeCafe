@@ -13,6 +13,7 @@ import 'package:wecafe/design_system/widgets/loading_skeleton.dart';
 import 'package:wecafe/features/cafe_info/presentation/providers/cafe_info_providers.dart';
 import 'package:wecafe/features/catalog/presentation/controllers/menu_controller.dart';
 import 'package:wecafe/features/catalog/presentation/controllers/table_controller.dart';
+import 'package:wecafe/features/checkout/presentation/controllers/cart_controller.dart';
 
 /// Smart screen wrapping Member 1's [MenuCatalogPreview] at `/order`.
 class MenuCatalogScreen extends ConsumerStatefulWidget {
@@ -48,7 +49,7 @@ class _MenuCatalogScreenState extends ConsumerState<MenuCatalogScreen> {
     });
   }
 
-  void _handleOpenCart(BuildContext context, CatalogCartState cartState) {
+  void _handleOpenCart(BuildContext context, CartState cartState) {
     if (cartState.isEmpty) {
       final messenger = ScaffoldMessenger.maybeOf(context);
       messenger
@@ -66,7 +67,7 @@ class _MenuCatalogScreenState extends ConsumerState<MenuCatalogScreen> {
   @override
   Widget build(BuildContext context) {
     final menuState = ref.watch(menuControllerProvider);
-    final cartState = ref.watch(catalogCartProvider);
+    final cartState = ref.watch(cartControllerProvider);
     final tableState = ref.watch(tableControllerProvider);
     final isDeviceOffline = switch (ref.watch(cafeInfoOfflineProvider)) {
       AsyncData(:final value) => value,
@@ -93,7 +94,7 @@ class _MenuCatalogScreenState extends ConsumerState<MenuCatalogScreen> {
     required BuildContext context,
     required int? effectiveTable,
     required MenuState menuState,
-    required CatalogCartState cartState,
+    required CartState cartState,
     required bool isDeviceOffline,
   }) {
     if (effectiveTable == null) {
@@ -206,7 +207,9 @@ class _MenuCatalogScreenState extends ConsumerState<MenuCatalogScreen> {
               orElse: () => null,
             ) ??
             previewMenu.toDomainMenuItem();
-        ref.read(catalogCartProvider.notifier).updateQuantity(domainMenu, delta);
+        ref
+            .read(cartControllerProvider.notifier)
+            .updateQuantity(domainMenu, delta);
       },
       onOpenCart: () => _handleOpenCart(context, cartState),
       onRetryOffline: () {

@@ -10,6 +10,7 @@ import 'package:wecafe/design_system/preview/customer_preview_views.dart';
 import 'package:wecafe/design_system/widgets/empty_error_view.dart';
 import 'package:wecafe/features/cafe_info/presentation/providers/cafe_info_providers.dart';
 import 'package:wecafe/features/catalog/data/menu_repository.dart';
+import 'package:wecafe/features/checkout/data/order_repository.dart';
 
 class _TestMenuRepository implements MenuRepository {
   @override
@@ -137,10 +138,14 @@ void main() {
     testWidgets(
       'LandingScreen HaveTable mode shows table badge, history icon, and navigates to /order and /orders/history',
       (WidgetTester tester) async {
+        final fakeOrderRepo = FakeOrderRepository();
+        addTearDown(fakeOrderRepo.dispose);
+
         await tester.pumpWidget(
           ProviderScope(
             overrides: [
               menuRepositoryProvider.overrideWithValue(_TestMenuRepository()),
+              orderRepositoryProvider.overrideWithValue(fakeOrderRepo),
             ],
             child: const WeCafeApp(),
           ),
@@ -170,7 +175,8 @@ void main() {
 
         await tester.tap(find.byIcon(Icons.receipt_long_rounded));
         await tester.pumpAndSettle();
-        expect(find.text('Riwayat Pesanan'), findsOneWidget);
+        expect(find.byType(CustomerOrderHistoryPreview), findsOneWidget);
+        expect(find.text('Order History'), findsOneWidget);
       },
     );
 

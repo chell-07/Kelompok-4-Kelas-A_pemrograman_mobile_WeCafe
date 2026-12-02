@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
-import 'design_system/app_theme.dart';
-import 'design_system/ui_preview_gallery.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:wecafe/core/router/app_router.dart';
+import 'package:wecafe/design_system/app_theme.dart';
 
-class WeCafeApp extends StatelessWidget {
+/// Root widget for the WeCafe mobile application.
+class WeCafeApp extends ConsumerWidget {
   const WeCafeApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.watch(appRouterProvider);
+
+    return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       title: 'WeCafe',
       theme: AppTheme.lightTheme,
-      // Temporary entry point for local UI/UX preview testing (Member 2 owns lib/app.dart).
-      home: const UiPreviewGallery(),
+      routerConfig: router,
     );
   }
 }

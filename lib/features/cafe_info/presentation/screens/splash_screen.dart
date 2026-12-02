@@ -19,7 +19,7 @@ class SplashScreen extends StatelessWidget {
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: SplashPreview(
-          onContinue: onContinue ?? () => context.go('/scan'),
+          onContinue: onContinue ?? () => context.push('/scan'),
         ),
       ),
     );

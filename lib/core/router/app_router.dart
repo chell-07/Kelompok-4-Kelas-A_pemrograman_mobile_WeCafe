@@ -2,9 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wecafe/core/models/staff_profile.dart';
+import 'package:wecafe/core/router/app_navigation.dart';
 import 'package:wecafe/design_system/app_theme.dart';
 import 'package:wecafe/features/cafe_info/presentation/screens/landing_screen.dart';
 import 'package:wecafe/features/cafe_info/presentation/screens/splash_screen.dart';
+import 'package:wecafe/features/catalog/presentation/screens/menu_catalog_screen.dart';
+import 'package:wecafe/features/catalog/presentation/screens/qr_scanner_screen.dart';
+import 'package:wecafe/features/checkout/presentation/screens/cart_sheet_screen.dart';
+import 'package:wecafe/features/checkout/presentation/screens/order_history_screen.dart';
+import 'package:wecafe/features/checkout/presentation/screens/order_status_screen.dart';
+import 'package:wecafe/features/checkout/presentation/screens/payment_screen.dart';
 
 /// Minimal authentication & RBAC snapshot consumed by [appRouterProvider].
 ///
@@ -189,34 +196,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/scan',
-        builder: (context, state) => _PhasePlaceholderScreen(
-          title: 'Scan QR Meja',
-          description:
-              'QR Scanner screen akan disambungkan ke QrEntryPreview + MobileScanner pada Fase 2 (Member 2).',
-          actions: [
-            OutlinedButton(
-              onPressed: () => context.go('/'),
-              child: const Text('Masuk Tanpa Meja (Landing)'),
-            ),
-            FilledButton(
-              onPressed: () => context.go('/?table=23'),
-              child: const Text('Simulasi Meja #23 (Landing)'),
-            ),
-          ],
-        ),
+        builder: (context, state) => const QrScannerScreen(),
       ),
       GoRoute(
         path: '/order',
-        builder: (context, state) {
-          final tableParam = state.uri.queryParameters['table'];
-          return _PhasePlaceholderScreen(
-            title: tableParam != null && tableParam.isNotEmpty
-                ? 'Menu Katalog • Meja #$tableParam'
-                : 'Menu Katalog',
-            description:
-                'Menu catalog screen akan disambungkan ke MenuCatalogPreview pada Fase 2 (Member 2).',
-          );
-        },
+        builder: (context, state) => MenuCatalogScreen(
+          tableNumber: _parsePositiveTableParam(
+            state.uri.queryParameters['table'],
+          ),
+        ),
       ),
       GoRoute(
         path: '/dapur',
@@ -226,41 +214,23 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               'Kitchen dashboard akan disambungkan ke KitchenDashboardPreview pada Fase 2 (Member 2).',
         ),
       ),
-      // Placeholder routes reserved for Member 3 (checkout & cashier).
       GoRoute(
         path: '/cart',
-        builder: (context, state) => const _PhasePlaceholderScreen(
-          title: 'Your Order',
-          description:
-              'Halaman keranjang & tagihan akan disambungkan ke CartAndBillPreview oleh Member 3.',
-        ),
+        builder: (context, state) => const CartSheetScreen(),
       ),
       GoRoute(
         path: '/payment',
-        builder: (context, state) => const _PhasePlaceholderScreen(
-          title: 'Payment (Cash / Qris)',
-          description:
-              'Halaman pembayaran akan disambungkan ke PaymentPreview oleh Member 3.',
-        ),
+        builder: (context, state) => const PaymentScreen(),
       ),
       GoRoute(
         path: '/order-status/:id',
-        builder: (context, state) {
-          final orderId = state.pathParameters['id'] ?? '-';
-          return _PhasePlaceholderScreen(
-            title: 'Status Pesanan #$orderId',
-            description:
-                'Pelacakan status realtime akan disambungkan ke CustomerOrderStatusPreview oleh Member 3.',
-          );
-        },
+        builder: (context, state) => OrderStatusScreen(
+          orderId: state.pathParameters['id'] ?? '',
+        ),
       ),
       GoRoute(
         path: '/orders/history',
-        builder: (context, state) => const _PhasePlaceholderScreen(
-          title: 'Riwayat Pesanan',
-          description:
-              'Riwayat pesanan akan disambungkan ke CustomerOrderHistoryPreview oleh Member 3.',
-        ),
+        builder: (context, state) => const OrderHistoryScreen(),
       ),
       GoRoute(
         path: '/kasir',
@@ -281,38 +251,34 @@ class _PhasePlaceholderScreen extends StatelessWidget {
   const _PhasePlaceholderScreen({
     required this.title,
     required this.description,
-    this.actions = const <Widget>[],
   });
 
   final String title;
   final String description;
-  final List<Widget> actions;
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                description,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyLarge,
-              ),
-              if (actions.isNotEmpty) ...[
-                const SizedBox(height: AppSpacing.lg),
-                Wrap(
-                  spacing: AppSpacing.sm,
-                  runSpacing: AppSpacing.sm,
-                  alignment: WrapAlignment.center,
-                  children: actions,
-                ),
-              ],
-            ],
+    return WeCafeBackScope(
+      fallbackRoute: '/',
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            key: const Key('screen_back_button'),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+            tooltip: 'Kembali',
+            onPressed: () =>
+                navigateBackOrFallback(context, fallbackRoute: '/'),
+          ),
+          title: Text(title),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Text(
+              description,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
           ),
         ),
       ),

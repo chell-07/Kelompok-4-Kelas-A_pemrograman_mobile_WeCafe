@@ -48,5 +48,11 @@ app.*.map.json
 .widget_preview/
 
 
-#DatabasesAPI
+# DatabasesAPI
 .env
+
+# PLANS
+MEMBER1_PLAN.md
+
+lib/core/models/preview_mappers.dart
+lib/core/models/models.dart

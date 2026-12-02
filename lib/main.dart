@@ -1,25 +1,23 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
-
-import 'app.dart';
-import 'core/env_config.dart';
+import 'package:wecafe/app.dart';
+import 'package:wecafe/core/config/env.dart';
+import 'package:wecafe/core/database/supabase_provider.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await dotenv.load(fileName: '.env');
+  await dotenv.load(fileName: '.env', isOptional: true);
 
-  if (!EnvConfig.isConfigured) {
-    throw StateError(
-      'Supabase is not configured. Set SUPABASE_URL and '
-      'SUPABASE_PUBLISHABLE_KEY in .env or with --dart-define.',
+  if (Env.isConfigured) {
+    await initSupabase();
+  } else {
+    debugPrint(
+      '[WeCafe] Peringatan: Supabase belum dikonfigurasi. '
+      'Aplikasi berjalan dalam mode lokal.',
     );
   }
 
-  await Supabase.initialize(
-    url: EnvConfig.supabaseUrl,
-    publishableKey: EnvConfig.supabasePublishableKey,
-  );
   runApp(const ProviderScope(child: WeCafeApp()));
 }

@@ -1,114 +1,86 @@
-import '../advance_dart.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:wecafe/core/models/order_item_model.dart';
+import 'package:wecafe/core/models/order_status.dart';
 
-class OrderLineDraft {
-  const OrderLineDraft({
-    required this.menuId,
-    required this.quantity,
-    this.notes = '',
-  });
+part 'order_model.freezed.dart';
+part 'order_model.g.dart';
 
-  final String menuId;
-  final int quantity;
-  final String notes;
-}
+/// Represents a customer order record in `public.orders`.
+@freezed
+abstract class OrderModel with _$OrderModel {
+  const OrderModel._();
 
-class OrderItem {
-  const OrderItem({
-    required this.id,
-    required this.menuId,
-    required this.menuName,
-    required this.unitPrice,
-    required this.quantity,
-    this.notes,
-  });
+  const factory OrderModel({
+    required String id,
+    @JsonKey(name: 'table_id') int? tableId,
+    @JsonKey(name: 'total_price') required int totalPrice,
+    @JsonKey(unknownEnumValue: OrderStatus.pending)
+    @Default(OrderStatus.pending)
+    OrderStatus status,
+    @JsonKey(name: 'created_at') required DateTime createdAt,
+    @JsonKey(name: 'user_id') String? userId,
+    @JsonKey(name: 'payment_method') @Default('Qris') String paymentMethod,
+    @JsonKey(name: 'is_paid') @Default(false) bool isPaid,
+    @JsonKey(name: 'paid_at') DateTime? paidAt,
+    @JsonKey(name: 'kitchen_completed') @Default(false) bool kitchenCompleted,
+    @JsonKey(name: 'order_items')
+    @Default(<OrderItemModel>[])
+    List<OrderItemModel> items,
+  }) = _OrderModel;
 
-  final String id;
-  final String menuId;
-  final String menuName;
-  final int unitPrice;
-  final int quantity;
-  final String? notes;
+  /// Whether every item in this order has been checked off by Kitchen staff.
+  bool get allKitchenItemsDone =>
+      items.isNotEmpty && items.every((item) => item.isKitchenDone);
 
-  factory OrderItem.fromMap(Map<String, dynamic> row) {
-    final id = row['id'];
-    final menuId = row['menu_id'];
-    final quantity = row['quantity'];
-    final menu = _relatedRow(row['menus']);
-    final menuName = menu?['name'];
-    final price = menu?['price'];
-    final notes = row['notes'];
+  /// Whether this order belongs in the active Kitchen Mode queue.
+  bool get isInKitchenQueue => isPaid && !kitchenCompleted;
 
-    if (id == null ||
-        menuId == null ||
-        quantity is! num ||
-        menuName is! String ||
-        price is! num ||
-        (notes != null && notes is! String)) {
-      throw const FormatException('Invalid order item returned by Supabase.');
-    }
-
-    return OrderItem(
-      id: id.toString(),
-      menuId: menuId.toString(),
-      menuName: menuName,
-      unitPrice: price.toInt(),
-      quantity: quantity.toInt(),
-      notes: notes as String?,
-    );
-  }
-}
-
-class OrderModel {
-  const OrderModel({
-    required this.id,
-    required this.tableId,
-    required this.totalPrice,
-    required this.status,
-    required this.createdAt,
-    required this.items,
-  });
-
-  final String id;
-  final int? tableId;
-  final int totalPrice;
-  final OrderStatus status;
-  final DateTime createdAt;
-  final List<OrderItem> items;
+  factory OrderModel.fromJson(Map<String, dynamic> json) =>
+      _$OrderModelFromJson(json);
 
   factory OrderModel.fromMap(Map<String, dynamic> row) {
     final id = row['id'];
     final tableId = row['table_id'];
     final totalPrice = row['total_price'];
-    final statusValue = row['status'];
+    final status = row['status'];
     final createdAt = row['created_at'];
     final itemRows = row['order_items'];
 
     if (id == null ||
         (tableId != null && tableId is! num) ||
         totalPrice is! num ||
-        statusValue is! String ||
+        status is! String ||
         createdAt is! String ||
         (itemRows != null && itemRows is! List)) {
       throw const FormatException('Invalid order returned by Supabase.');
     }
 
-    final status = OrderStatus.values.where(
-      (candidate) => candidate.dbValue == statusValue,
-    );
-    if (status.isEmpty) {
-      throw FormatException('Unknown order status: $statusValue');
+    if (!OrderStatus.values.any((candidate) => candidate.name == status)) {
+      throw FormatException('Unknown order status: $status');
     }
 
-    return OrderModel(
-      id: id.toString(),
-      tableId: (tableId as num?)?.toInt(),
-      totalPrice: totalPrice.toInt(),
-      status: status.first,
-      createdAt: DateTime.parse(createdAt),
-      items: (itemRows as List<dynamic>? ?? const [])
-          .map((item) => OrderItem.fromMap(Map<String, dynamic>.from(item)))
-          .toList(growable: false),
-    );
+    final normalizedItems = (itemRows as List<dynamic>? ?? const [])
+        .map((item) {
+          if (item is! Map) {
+            throw const FormatException(
+              'Invalid order item returned by Supabase.',
+            );
+          }
+          final itemRow = Map<String, dynamic>.from(item);
+          itemRow.putIfAbsent('order_id', () => id.toString());
+          itemRow['menus'] = _relatedRow(itemRow['menus']);
+          return itemRow;
+        })
+        .toList(growable: false);
+
+    return OrderModel.fromJson({
+      ...row,
+      'id': id.toString(),
+      'table_id': tableId,
+      'total_price': totalPrice.toInt(),
+      'user_id': row['user_id'] ?? row['customer_id'],
+      'order_items': normalizedItems,
+    });
   }
 }
 

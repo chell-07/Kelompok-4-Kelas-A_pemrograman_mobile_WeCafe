@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wecafe/core/config/env.dart';
+import 'package:wecafe/core/router/app_navigation.dart';
 import 'package:wecafe/design_system/app_theme.dart';
 import 'package:wecafe/design_system/preview/customer_preview_views.dart';
 import 'package:wecafe/design_system/preview/shared_preview_widgets.dart';
@@ -62,11 +63,11 @@ class LandingScreen extends ConsumerWidget {
     if (activeTable == null) {
       final shouldOpenScanner = await showWeCafeNoTableDialog(context);
       if (shouldOpenScanner == true && context.mounted) {
-        context.go('/scan');
+        context.push('/scan');
       }
       return;
     }
-    context.go('/order?table=$activeTable');
+    context.push('/order?table=$activeTable');
   }
 
   @override
@@ -78,35 +79,46 @@ class LandingScreen extends ConsumerWidget {
       _ => false,
     };
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: LandingDashboardPreview(
-          tableNumber: activeTableNumber,
-          loggedInEmail: loggedInEmail,
-          isOffline: isOffline,
-          onTapTableBadge: () => context.go('/scan'),
-          onOpenAuth: () => context.go('/auth'),
-          onOpenHistory: () => context.go('/orders/history'),
-          onOpenMaps: () => unawaited(
-            _launchExternalLink(
-              context,
-              ref,
-              rawUrl: Env.googleMapsUrl,
-              failureMessage: 'Tidak dapat membuka Google Maps.',
-            ),
+    return WeCafeBackScope(
+      fallbackRoute: '/scan',
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: Column(
+            children: [
+              const WeCafeBackBar(fallbackRoute: '/scan'),
+              Expanded(
+                child: LandingDashboardPreview(
+                  tableNumber: activeTableNumber,
+                  loggedInEmail: loggedInEmail,
+                  isOffline: isOffline,
+                  onTapTableBadge: () => context.push('/scan'),
+                  onOpenAuth: () => context.push('/auth'),
+                  onOpenHistory: () => context.push('/orders/history'),
+                  onOpenMaps: () => unawaited(
+                    _launchExternalLink(
+                      context,
+                      ref,
+                      rawUrl: Env.googleMapsUrl,
+                      failureMessage: 'Tidak dapat membuka Google Maps.',
+                    ),
+                  ),
+                  onWriteReview: () => unawaited(
+                    _launchExternalLink(
+                      context,
+                      ref,
+                      rawUrl: Env.googleReviewUrl,
+                      failureMessage:
+                          'Tidak dapat membuka halaman ulasan Google.',
+                    ),
+                  ),
+                  onOrderHere: () =>
+                      unawaited(_handleOrderHere(context, activeTableNumber)),
+                  onRetryOffline: () => ref.invalidate(cafeInfoOfflineProvider),
+                ),
+              ),
+            ],
           ),
-          onWriteReview: () => unawaited(
-            _launchExternalLink(
-              context,
-              ref,
-              rawUrl: Env.googleReviewUrl,
-              failureMessage: 'Tidak dapat membuka halaman ulasan Google.',
-            ),
-          ),
-          onOrderHere: () =>
-              unawaited(_handleOrderHere(context, activeTableNumber)),
-          onRetryOffline: () => ref.invalidate(cafeInfoOfflineProvider),
         ),
       ),
     );

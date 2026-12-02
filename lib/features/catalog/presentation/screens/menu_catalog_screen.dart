@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wecafe/core/models/menu_item.dart';
 import 'package:wecafe/core/models/preview_mappers.dart';
+import 'package:wecafe/core/router/app_navigation.dart';
 import 'package:wecafe/design_system/app_theme.dart';
 import 'package:wecafe/design_system/preview/customer_preview_views.dart';
 import 'package:wecafe/design_system/preview/shared_preview_widgets.dart';
@@ -61,7 +62,7 @@ class _MenuCatalogScreenState extends ConsumerState<MenuCatalogScreen> {
         );
       return;
     }
-    context.go('/cart');
+    context.push('/cart');
   }
 
   @override
@@ -75,16 +76,28 @@ class _MenuCatalogScreenState extends ConsumerState<MenuCatalogScreen> {
     };
 
     final effectiveTable = widget.tableNumber ?? tableState.tableNumber;
+    final backFallback = effectiveTable != null ? '/?table=$effectiveTable' : '/';
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: _buildBody(
-          context: context,
-          effectiveTable: effectiveTable,
-          menuState: menuState,
-          cartState: cartState,
-          isDeviceOffline: isDeviceOffline,
+    return WeCafeBackScope(
+      fallbackRoute: backFallback,
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: Column(
+            children: [
+              WeCafeBackBar(fallbackRoute: backFallback),
+              Expanded(
+                child: _buildBody(
+                  context: context,
+                  effectiveTable: effectiveTable,
+                  backFallback: backFallback,
+                  menuState: menuState,
+                  cartState: cartState,
+                  isDeviceOffline: isDeviceOffline,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -93,6 +106,7 @@ class _MenuCatalogScreenState extends ConsumerState<MenuCatalogScreen> {
   Widget _buildBody({
     required BuildContext context,
     required int? effectiveTable,
+    required String backFallback,
     required MenuState menuState,
     required CartState cartState,
     required bool isDeviceOffline,
@@ -118,7 +132,7 @@ class _MenuCatalogScreenState extends ConsumerState<MenuCatalogScreen> {
                     'Silakan scan QR meja atau masukkan nomor meja terlebih dahulu sebelum memesan.',
                 icon: Icons.qr_code_scanner_rounded,
                 actionLabel: 'Scan QR Meja',
-                onAction: () => context.go('/scan'),
+                onAction: () => context.push('/scan'),
               ),
             ),
           ),
@@ -139,7 +153,7 @@ class _MenuCatalogScreenState extends ConsumerState<MenuCatalogScreen> {
             child: WeCafeHeader(
               badgeMode: WeCafeHeaderBadgeMode.table,
               tableNumber: effectiveTable,
-              onTapBadge: () => context.go('/scan'),
+              onTapBadge: () => context.push('/scan'),
             ),
           ),
           const WeCafeSectionTitleBar(title: 'Menu'),
@@ -166,7 +180,7 @@ class _MenuCatalogScreenState extends ConsumerState<MenuCatalogScreen> {
             child: WeCafeHeader(
               badgeMode: WeCafeHeaderBadgeMode.table,
               tableNumber: effectiveTable,
-              onTapBadge: () => context.go('/scan'),
+              onTapBadge: () => context.push('/scan'),
             ),
           ),
           Expanded(
@@ -194,9 +208,10 @@ class _MenuCatalogScreenState extends ConsumerState<MenuCatalogScreen> {
       cartTotalCount: cartState.totalCount,
       cartTotalPrice: cartState.totalPrice,
       isOffline: isDeviceOffline || menuState.isOfflineCache,
-      onTapTableBadge: () => context.go('/scan'),
-      onOpenInfo: () => context.go('/?table=$effectiveTable'),
-      onOpenHistory: () => context.go('/orders/history'),
+      onTapTableBadge: () => context.push('/scan'),
+      onOpenInfo: () =>
+          navigateBackOrFallback(context, fallbackRoute: backFallback),
+      onOpenHistory: () => context.push('/orders/history'),
       onSelectCategory: (category) =>
           ref.read(menuControllerProvider.notifier).selectCategory(category),
       onSearchChanged: (query) =>

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:wecafe/core/router/app_navigation.dart';
 import 'package:wecafe/design_system/app_theme.dart';
 import 'package:wecafe/design_system/preview/customer_preview_views.dart';
 import 'package:wecafe/design_system/preview/shared_preview_widgets.dart';
@@ -96,16 +97,19 @@ class PaymentScreen extends ConsumerWidget {
     final activeTableNumber = tableNumber ?? tableState.tableNumber;
     final activeTableId = tableState.tableId ?? activeTableNumber;
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: _buildBody(
-          context: context,
-          ref: ref,
-          cartState: cartState,
-          activeTableNumber: activeTableNumber,
-          activeTableId: activeTableId,
-          isOffline: isOffline,
+    return WeCafeBackScope(
+      fallbackRoute: '/cart',
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: _buildBody(
+            context: context,
+            ref: ref,
+            cartState: cartState,
+            activeTableNumber: activeTableNumber,
+            activeTableId: activeTableId,
+            isOffline: isOffline,
+          ),
         ),
       ),
     );
@@ -122,14 +126,18 @@ class PaymentScreen extends ConsumerWidget {
     if (activeTableNumber == null || activeTableId == null) {
       return Column(
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
               AppSpacing.lg,
               AppSpacing.xs,
               AppSpacing.lg,
               0,
             ),
-            child: WeCafeHeader(badgeMode: WeCafeHeaderBadgeMode.none),
+            child: WeCafeHeader(
+              badgeMode: WeCafeHeaderBadgeMode.none,
+              onBack: () =>
+                  navigateBackOrFallback(context, fallbackRoute: '/'),
+            ),
           ),
           Expanded(
             child: Padding(
@@ -140,7 +148,7 @@ class PaymentScreen extends ConsumerWidget {
                     'Silakan scan QR meja sebelum melanjutkan ke pembayaran.',
                 icon: Icons.qr_code_scanner_rounded,
                 actionLabel: 'Scan QR Meja',
-                onAction: () => context.go('/scan'),
+                onAction: () => context.push('/scan'),
               ),
             ),
           ),
@@ -161,8 +169,9 @@ class PaymentScreen extends ConsumerWidget {
             child: WeCafeHeader(
               badgeMode: WeCafeHeaderBadgeMode.table,
               tableNumber: activeTableNumber,
-              onTapBadge: () => context.go('/scan'),
-              onBack: () => context.go('/order?table=$activeTableNumber'),
+              onTapBadge: () => context.push('/scan'),
+              onBack: () =>
+                  navigateBackOrFallback(context, fallbackRoute: '/cart'),
             ),
           ),
           Expanded(
@@ -174,7 +183,10 @@ class PaymentScreen extends ConsumerWidget {
                     'Pilih menu terlebih dahulu sebelum melanjutkan ke pembayaran.',
                 icon: Icons.shopping_cart_outlined,
                 actionLabel: 'Lihat Menu',
-                onAction: () => context.go('/order?table=$activeTableNumber'),
+                onAction: () => navigateBackOrFallback(
+                  context,
+                  fallbackRoute: '/order?table=$activeTableNumber',
+                ),
               ),
             ),
           ),
@@ -274,8 +286,9 @@ class PaymentScreen extends ConsumerWidget {
             totalPrice: cartState.totalPrice,
             itemCount: cartState.totalCount,
             isOffline: isOffline,
-            onTapTableBadge: () => context.go('/scan'),
-            onBackToCart: () => context.go('/cart'),
+            onTapTableBadge: () => context.push('/scan'),
+            onBackToCart: () =>
+                navigateBackOrFallback(context, fallbackRoute: '/cart'),
             onSwitchMethod: (method) => ref
                 .read(cartControllerProvider.notifier)
                 .setPaymentMethod(method),

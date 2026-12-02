@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wecafe/core/models/staff_profile.dart';
+import 'package:wecafe/core/router/app_navigation.dart';
 import 'package:wecafe/design_system/app_theme.dart';
 import 'package:wecafe/features/cafe_info/presentation/screens/landing_screen.dart';
 import 'package:wecafe/features/cafe_info/presentation/screens/splash_screen.dart';
@@ -257,15 +258,27 @@ class _PhasePlaceholderScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Text(
-            description,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyLarge,
+    return WeCafeBackScope(
+      fallbackRoute: '/',
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            key: const Key('screen_back_button'),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+            tooltip: 'Kembali',
+            onPressed: () =>
+                navigateBackOrFallback(context, fallbackRoute: '/'),
+          ),
+          title: Text(title),
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xl),
+            child: Text(
+              description,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyLarge,
+            ),
           ),
         ),
       ),

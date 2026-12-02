@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
+import 'package:wecafe/core/router/app_navigation.dart';
 import 'package:wecafe/design_system/app_theme.dart';
 import 'package:wecafe/design_system/preview/customer_preview_views.dart';
 import 'package:wecafe/features/cafe_info/presentation/providers/cafe_info_providers.dart';
@@ -74,13 +75,16 @@ class QrScannerScreen extends ConsumerWidget {
       _ => false,
     };
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: Column(
-          children: [
-            if (tableState.isValidating)
-              const LinearProgressIndicator(minHeight: 3),
+    return WeCafeBackScope(
+      fallbackRoute: '/splash',
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: Column(
+            children: [
+              const WeCafeBackBar(fallbackRoute: '/splash'),
+              if (tableState.isValidating)
+                const LinearProgressIndicator(minHeight: 3),
             if (tableState.errorMessage != null)
               Container(
                 key: const Key('table_error_banner'),
@@ -125,7 +129,7 @@ class QrScannerScreen extends ConsumerWidget {
                   ref.read(tableControllerProvider.notifier).clearTable();
                   context.go('/');
                 },
-                onOpenLoginWithEmail: () => context.go('/auth'),
+                onOpenLoginWithEmail: () => context.push('/auth'),
                 onRetryOffline: () => ref.invalidate(cafeInfoOfflineProvider),
               ),
             ),
@@ -150,7 +154,8 @@ class QrScannerScreen extends ConsumerWidget {
                 label: const Text('Buka Kamera Scan QR'),
               ),
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );

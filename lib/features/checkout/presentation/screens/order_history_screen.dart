@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wecafe/core/models/preview_mappers.dart';
+import 'package:wecafe/core/router/app_navigation.dart';
 import 'package:wecafe/design_system/app_theme.dart';
 import 'package:wecafe/design_system/preview/customer_preview_views.dart';
 import 'package:wecafe/design_system/preview/shared_preview_widgets.dart';
@@ -33,11 +34,13 @@ class OrderHistoryScreen extends ConsumerWidget {
     final backRoute =
         activeTable != null ? '/?table=$activeTable' : '/';
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: switch (historyAsync) {
-          AsyncLoading() => Column(
+    return WeCafeBackScope(
+      fallbackRoute: backRoute,
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: switch (historyAsync) {
+            AsyncLoading() => Column(
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -49,8 +52,11 @@ class OrderHistoryScreen extends ConsumerWidget {
                   child: WeCafeHeader(
                     badgeMode: WeCafeHeaderBadgeMode.table,
                     tableNumber: activeTable,
-                    onTapBadge: () => context.go('/scan'),
-                    onBack: () => context.go(backRoute),
+                    onTapBadge: () => context.push('/scan'),
+                    onBack: () => navigateBackOrFallback(
+                      context,
+                      fallbackRoute: backRoute,
+                    ),
                   ),
                 ),
                 const Expanded(
@@ -61,7 +67,7 @@ class OrderHistoryScreen extends ConsumerWidget {
                 ),
               ],
             ),
-          AsyncError() => Column(
+            AsyncError() => Column(
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -73,8 +79,11 @@ class OrderHistoryScreen extends ConsumerWidget {
                   child: WeCafeHeader(
                     badgeMode: WeCafeHeaderBadgeMode.table,
                     tableNumber: activeTable,
-                    onTapBadge: () => context.go('/scan'),
-                    onBack: () => context.go(backRoute),
+                    onTapBadge: () => context.push('/scan'),
+                    onBack: () => navigateBackOrFallback(
+                      context,
+                      fallbackRoute: backRoute,
+                    ),
                   ),
                 ),
                 Expanded(
@@ -90,7 +99,7 @@ class OrderHistoryScreen extends ConsumerWidget {
                 ),
               ],
             ),
-          AsyncData(value: final orders) when orders.isEmpty => Column(
+            AsyncData(value: final orders) when orders.isEmpty => Column(
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
@@ -102,8 +111,11 @@ class OrderHistoryScreen extends ConsumerWidget {
                   child: WeCafeHeader(
                     badgeMode: WeCafeHeaderBadgeMode.table,
                     tableNumber: activeTable,
-                    onTapBadge: () => context.go('/scan'),
-                    onBack: () => context.go(backRoute),
+                    onTapBadge: () => context.push('/scan'),
+                    onBack: () => navigateBackOrFallback(
+                      context,
+                      fallbackRoute: backRoute,
+                    ),
                   ),
                 ),
                 Expanded(
@@ -115,7 +127,7 @@ class OrderHistoryScreen extends ConsumerWidget {
                           'Pesanan yang Anda kirim akan tampil di sini.',
                       icon: Icons.receipt_long_outlined,
                       actionLabel: 'Pesan Sekarang',
-                      onAction: () => context.go(
+                      onAction: () => context.push(
                         activeTable != null
                             ? '/order?table=$activeTable'
                             : '/scan',
@@ -125,7 +137,7 @@ class OrderHistoryScreen extends ConsumerWidget {
                 ),
               ],
             ),
-          AsyncData(value: final orders) => CustomerOrderHistoryPreview(
+            AsyncData(value: final orders) => CustomerOrderHistoryPreview(
               tableNumber: activeTable,
               orders: orders
                   .map(
@@ -134,16 +146,20 @@ class OrderHistoryScreen extends ConsumerWidget {
                   )
                   .toList(),
               isOffline: isOffline,
-              onTapTableBadge: () => context.go('/scan'),
-              onBack: () => context.go(backRoute),
+              onTapTableBadge: () => context.push('/scan'),
+              onBack: () => navigateBackOrFallback(
+                context,
+                fallbackRoute: backRoute,
+              ),
               onSelectOrder: (orderId) =>
-                  context.go('/order-status/$orderId'),
+                  context.push('/order-status/$orderId'),
               onRetryOffline: () {
                 ref.invalidate(cafeInfoOfflineProvider);
                 ref.invalidate(orderHistoryProvider);
               },
             ),
-        },
+          },
+        ),
       ),
     );
   }

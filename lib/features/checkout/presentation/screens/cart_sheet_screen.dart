@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:wecafe/core/models/cart_item.dart';
 import 'package:wecafe/core/models/preview_mappers.dart';
+import 'package:wecafe/core/router/app_navigation.dart';
 import 'package:wecafe/design_system/app_theme.dart';
 import 'package:wecafe/design_system/preview/customer_preview_views.dart';
 import 'package:wecafe/design_system/preview/shared_preview_widgets.dart';
@@ -42,7 +43,7 @@ class CartSheetScreen extends ConsumerWidget {
     }
 
     ref.read(cartControllerProvider.notifier).setPaymentMethod(selectedMethod);
-    context.go('/payment');
+    context.push('/payment');
   }
 
   @override
@@ -55,63 +56,80 @@ class CartSheetScreen extends ConsumerWidget {
     };
 
     final activeTable = tableNumber ?? tableState.tableNumber;
+    final backFallback = activeTable != null ? '/order?table=$activeTable' : '/';
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: activeTable == null
-            ? Column(
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      AppSpacing.lg,
-                      AppSpacing.xs,
-                      AppSpacing.lg,
-                      0,
-                    ),
-                    child: WeCafeHeader(badgeMode: WeCafeHeaderBadgeMode.none),
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.lg),
-                      child: EmptyErrorView.empty(
-                        title: 'Belum Ada Nomor Meja',
-                        message:
-                            'Silakan scan QR meja terlebih dahulu sebelum melanjutkan checkout.',
-                        icon: Icons.qr_code_scanner_rounded,
-                        actionLabel: 'Scan QR Meja',
-                        onAction: () => context.go('/scan'),
+    return WeCafeBackScope(
+      fallbackRoute: backFallback,
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: activeTable == null
+              ? Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.xs,
+                        AppSpacing.lg,
+                        0,
+                      ),
+                      child: WeCafeHeader(
+                        badgeMode: WeCafeHeaderBadgeMode.none,
+                        onBack: () => navigateBackOrFallback(
+                          context,
+                          fallbackRoute: '/',
+                        ),
                       ),
                     ),
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        child: EmptyErrorView.empty(
+                          title: 'Belum Ada Nomor Meja',
+                          message:
+                              'Silakan scan QR meja terlebih dahulu sebelum melanjutkan checkout.',
+                          icon: Icons.qr_code_scanner_rounded,
+                          actionLabel: 'Scan QR Meja',
+                          onAction: () => context.push('/scan'),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : CartAndBillPreview(
+                  tableNumber: activeTable,
+                  items: cartState.items
+                      .map((item) => item.toPreviewCartItem())
+                      .toList(),
+                  totalPrice: cartState.totalPrice,
+                  isOffline: isOffline,
+                  onTapTableBadge: () => context.push('/scan'),
+                  onBackToMenu: () => navigateBackOrFallback(
+                    context,
+                    fallbackRoute: backFallback,
                   ),
-                ],
-              )
-            : CartAndBillPreview(
-                tableNumber: activeTable,
-                items: cartState.items
-                    .map((item) => item.toPreviewCartItem())
-                    .toList(),
-                totalPrice: cartState.totalPrice,
-                isOffline: isOffline,
-                onTapTableBadge: () => context.go('/scan'),
-                onBackToMenu: () => context.go('/order?table=$activeTable'),
-                onUpdateQuantity: (previewMenu, delta) {
-                  final existing = cartState.items.cast<CartItem?>().firstWhere(
-                        (item) => item?.menu.id == previewMenu.id,
-                        orElse: () => null,
-                      );
-                  final domainMenu =
-                      existing?.menu ?? previewMenu.toDomainMenuItem();
-                  ref
+                  onUpdateQuantity: (previewMenu, delta) {
+                    final existing = cartState.items
+                        .cast<CartItem?>()
+                        .firstWhere(
+                          (item) => item?.menu.id == previewMenu.id,
+                          orElse: () => null,
+                        );
+                    final domainMenu =
+                        existing?.menu ?? previewMenu.toDomainMenuItem();
+                    ref
+                        .read(cartControllerProvider.notifier)
+                        .updateQuantity(domainMenu, delta);
+                  },
+                  onUpdateNotes: (menuId, notes) => ref
                       .read(cartControllerProvider.notifier)
-                      .updateQuantity(domainMenu, delta);
-                },
-                onUpdateNotes: (menuId, notes) => ref
-                    .read(cartControllerProvider.notifier)
-                    .updateNotes(menuId, notes),
-                onPayNow: () => unawaited(_handlePayNow(context, ref, cartState)),
-                onRetryOffline: () => ref.invalidate(cafeInfoOfflineProvider),
-              ),
+                      .updateNotes(menuId, notes),
+                  onPayNow: () =>
+                      unawaited(_handlePayNow(context, ref, cartState)),
+                  onRetryOffline: () =>
+                      ref.invalidate(cafeInfoOfflineProvider),
+                ),
+        ),
       ),
     );
   }

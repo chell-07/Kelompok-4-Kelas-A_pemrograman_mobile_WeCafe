@@ -37,4 +37,57 @@ abstract class OrderModel with _$OrderModel {
 
   factory OrderModel.fromJson(Map<String, dynamic> json) =>
       _$OrderModelFromJson(json);
+
+  factory OrderModel.fromMap(Map<String, dynamic> row) {
+    final id = row['id'];
+    final tableId = row['table_id'];
+    final totalPrice = row['total_price'];
+    final status = row['status'];
+    final createdAt = row['created_at'];
+    final itemRows = row['order_items'];
+
+    if (id == null ||
+        (tableId != null && tableId is! num) ||
+        totalPrice is! num ||
+        status is! String ||
+        createdAt is! String ||
+        (itemRows != null && itemRows is! List)) {
+      throw const FormatException('Invalid order returned by Supabase.');
+    }
+
+    if (!OrderStatus.values.any((candidate) => candidate.name == status)) {
+      throw FormatException('Unknown order status: $status');
+    }
+
+    final normalizedItems = (itemRows as List<dynamic>? ?? const [])
+        .map((item) {
+          if (item is! Map) {
+            throw const FormatException(
+              'Invalid order item returned by Supabase.',
+            );
+          }
+          final itemRow = Map<String, dynamic>.from(item);
+          itemRow.putIfAbsent('order_id', () => id.toString());
+          itemRow['menus'] = _relatedRow(itemRow['menus']);
+          return itemRow;
+        })
+        .toList(growable: false);
+
+    return OrderModel.fromJson({
+      ...row,
+      'id': id.toString(),
+      'table_id': tableId,
+      'total_price': totalPrice.toInt(),
+      'user_id': row['user_id'] ?? row['customer_id'],
+      'order_items': normalizedItems,
+    });
+  }
+}
+
+Map<String, dynamic>? _relatedRow(Object? value) {
+  if (value is Map<String, dynamic>) return value;
+  if (value is List && value.isNotEmpty && value.first is Map) {
+    return Map<String, dynamic>.from(value.first as Map);
+  }
+  return null;
 }

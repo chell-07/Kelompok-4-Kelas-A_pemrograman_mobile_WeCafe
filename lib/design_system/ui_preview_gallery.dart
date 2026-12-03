@@ -1,14 +1,20 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../core/advance_dart.dart';
 import '../core/models/cafe_account.dart';
+import '../core/models/cafe_table_model.dart';
+import '../core/models/order_item_model.dart';
+import '../core/models/order_model.dart';
 import '../core/providers/backend_providers.dart';
 import '../core/repositories/cafe_auth_repository.dart';
+import '../core/repositories/cafe_repository.dart';
 import 'app_theme.dart';
 import 'preview/customer_preview_views.dart';
 import 'preview/preview_models.dart';
@@ -35,19 +41,22 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
 
   // Shared live session state across Customer, Cashier, and Kitchen
   PreviewUserRole _activeRole = PreviewUserRole.customer;
+  int? _selectedTableId;
   int? _tableNumber;
+  bool _isSelectingTable = false;
   String? _loggedInEmail;
   String _selectedCategory = PreviewDummyData.categories.first;
   String _searchQuery = '';
-  late List<PreviewCartItem> _cart = List<PreviewCartItem>.from(
-    PreviewDummyData.initialCartItems,
-  );
+  List<PreviewCartItem> _cart = <PreviewCartItem>[];
   String _selectedPaymentMethod = 'Qris';
-  late List<PreviewOrderModel> _orders = List<PreviewOrderModel>.from(
+  bool _isSubmittingOrder = false;
+  bool _isNavigatingBack = false;
+  final Set<String> _notifiedPaymentOrderIds = <String>{};
+  final List<PreviewOrderModel> _previewOrders = List<PreviewOrderModel>.from(
     PreviewDummyData.orders,
   );
   late String _activeCustomerOrderId = PreviewDummyData.orders.first.id;
-  late String _activeCashierOrderId = PreviewDummyData.orders.first.id;
+  String _activeCashierOrderId = '';
 
   int get _cartTotalCount =>
       _cart.fold<int>(0, (sum, item) => sum + item.quantity);
@@ -96,16 +105,6 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
     }
   }
 
-  PreviewOrderModel get _activeCustomerOrder => _orders.firstWhere(
-    (order) => order.id == _activeCustomerOrderId,
-    orElse: () => _orders.first,
-  );
-
-  PreviewOrderModel get _activeCashierOrder => _orders.firstWhere(
-    (order) => order.id == _activeCashierOrderId,
-    orElse: () => _orders.first,
-  );
-
   void _showFeedback(String message) {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
@@ -119,15 +118,211 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
       );
   }
 
-  void _navigateTo(PreviewScreenTarget target) {
+  void _navigateTo(PreviewScreenTarget target, {bool isBack = false}) {
+    if (_selectedTarget == target) return;
+    _isNavigatingBack = isBack;
     setState(() => _selectedTarget = target);
   }
 
-  String _currentTimeLabel() {
-    final now = DateTime.now();
-    final hh = now.hour.toString().padLeft(2, '0');
-    final mm = now.minute.toString().padLeft(2, '0');
-    return '$hh:$mm';
+  void _openOrderHistory() {
+    _navigateTo(PreviewScreenTarget.orderHistory);
+  }
+
+  void _hapticFeedback({bool strong = false}) {
+    final isMobile =
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    if (!kIsWeb && isMobile) {
+      unawaited(
+        strong
+            ? HapticFeedback.mediumImpact()
+            : HapticFeedback.selectionClick(),
+      );
+    }
+  }
+
+  PreviewScreenTarget? _backTarget() => switch (_selectedTarget) {
+    PreviewScreenTarget.splash => null,
+    PreviewScreenTarget.qrEntry => PreviewScreenTarget.splash,
+    PreviewScreenTarget.auth => PreviewScreenTarget.qrEntry,
+    PreviewScreenTarget.landing => PreviewScreenTarget.qrEntry,
+    PreviewScreenTarget.menuCatalog => PreviewScreenTarget.landing,
+    PreviewScreenTarget.cartSheet => PreviewScreenTarget.menuCatalog,
+    PreviewScreenTarget.payment => PreviewScreenTarget.cartSheet,
+    PreviewScreenTarget.orderStatus => PreviewScreenTarget.landing,
+    PreviewScreenTarget.orderHistory => PreviewScreenTarget.landing,
+    PreviewScreenTarget.cashierOrderDetail ||
+    PreviewScreenTarget.cashierDailyTotal =>
+      PreviewScreenTarget.cashierDashboard,
+    PreviewScreenTarget.adminDashboard ||
+    PreviewScreenTarget.cashierDashboard ||
+    PreviewScreenTarget.kitchenDashboard => PreviewScreenTarget.qrEntry,
+    PreviewScreenTarget.designSystem => PreviewScreenTarget.splash,
+  };
+
+  void _handleCustomerOrderHistoryChanged(
+    AsyncValue<List<CustomerOrderHistoryEntry>>? previous,
+    AsyncValue<List<CustomerOrderHistoryEntry>> next,
+  ) {
+    final previousOrders = previous?.asData?.value;
+    final currentOrders = next.asData?.value;
+    if (previousOrders == null || currentOrders == null) return;
+
+    for (final entry in currentOrders) {
+      if (!entry.order.isPaid ||
+          _notifiedPaymentOrderIds.contains(entry.order.id)) {
+        continue;
+      }
+      final previousEntry = previousOrders
+          .where((candidate) => candidate.order.id == entry.order.id)
+          .firstOrNull;
+      if (previousEntry != null && !previousEntry.order.isPaid) {
+        _notifiedPaymentOrderIds.add(entry.order.id);
+        _showPaymentVerified(entry.order.id);
+        return;
+      }
+    }
+  }
+
+  void _showPaymentVerified(String orderId) {
+    _hapticFeedback(strong: true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showGeneralDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        barrierLabel: 'Tutup verifikasi pembayaran',
+        barrierColor: Colors.black.withValues(alpha: 0.42),
+        transitionDuration: const Duration(milliseconds: 320),
+        pageBuilder: (dialogContext, _, _) => Center(
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              width: MediaQuery.sizeOf(dialogContext).width * 0.86,
+              constraints: const BoxConstraints(maxWidth: 360),
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(color: AppColors.blushBorder),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.rosePrimaryDark.withValues(alpha: 0.18),
+                    blurRadius: 28,
+                    offset: const Offset(0, 14),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 66,
+                    height: 66,
+                    decoration: const BoxDecoration(
+                      color: AppColors.statusPaidBg,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.verified_rounded,
+                      color: AppColors.kitchenDone,
+                      size: 38,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  const Text(
+                    'Pembayaran Terverifikasi',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.rosePrimaryDark,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'Pesanan #${orderId.substring(0, orderId.length < 8 ? orderId.length : 8)} '
+                    'telah dikonfirmasi oleh kasir.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: const Text('Mengerti'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        transitionBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.94, end: 1).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      );
+    });
+  }
+
+  PreviewOrderModel _toPreviewOrder(CustomerOrderHistoryEntry entry) {
+    return _toPreviewOrderData(entry.order, entry.tableNumber);
+  }
+
+  PreviewOrderModel _toPreviewStaffOrder(StaffOrderEntry entry) {
+    return _toPreviewOrderData(entry.order, entry.tableNumber);
+  }
+
+  PreviewOrderModel _toPreviewOrderData(OrderModel order, int? tableNumber) {
+    return PreviewOrderModel(
+      id: order.id,
+      tableNumber: tableNumber ?? 0,
+      status: order.status.name,
+      totalPrice: order.totalPrice,
+      createdAtLabel: _formatOrderDate(order.createdAt),
+      paymentMethod: order.paymentMethod,
+      isPaid: order.isPaid,
+      kitchenCompleted: order.kitchenCompleted,
+      paidAtLabel: order.paidAt == null
+          ? null
+          : _formatOrderDate(order.paidAt!),
+      items: order.items
+          .map(
+            (item) => PreviewOrderItem(
+              id: item.id,
+              menuName: item.menuName,
+              quantity: item.quantity,
+              price: item.menu?.price ?? 0,
+              notes: item.notes ?? '',
+              isKitchenDone: item.isKitchenDone,
+            ),
+          )
+          .toList(growable: false),
+    );
+  }
+
+  String _formatOrderDate(DateTime date) {
+    final local = date.toLocal();
+    final day = local.day.toString().padLeft(2, '0');
+    final month = local.month.toString().padLeft(2, '0');
+    final hour = local.hour.toString().padLeft(2, '0');
+    final minute = local.minute.toString().padLeft(2, '0');
+    return '$day/$month/${local.year} $hour:$minute';
   }
 
   Future<PreviewAuthResult> _handleAuthenticate(
@@ -214,12 +409,17 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
   PreviewAuthResult _completeAuthentication(CafeAccount account) {
     final role = switch (account.role) {
       UserRole.customer => PreviewUserRole.customer,
-      UserRole.admin => PreviewUserRole.kitchen,
+      UserRole.admin => PreviewUserRole.admin,
+      UserRole.cashier => PreviewUserRole.cashier,
+      UserRole.kitchen => PreviewUserRole.kitchen,
     };
+    _isNavigatingBack = false;
     setState(() {
       _activeRole = role;
       _loggedInEmail = account.email;
       switch (role) {
+        case PreviewUserRole.admin:
+          _selectedTarget = PreviewScreenTarget.adminDashboard;
         case PreviewUserRole.kitchen:
           _selectedTarget = PreviewScreenTarget.kitchenDashboard;
         case PreviewUserRole.cashier:
@@ -230,6 +430,8 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
     });
 
     switch (role) {
+      case PreviewUserRole.admin:
+        _showFeedback('Selamat datang di Admin Mode');
       case PreviewUserRole.kitchen:
         _showFeedback('Selamat datang di Kitchen Mode');
       case PreviewUserRole.cashier:
@@ -254,6 +456,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
       _showFeedback('Gagal keluar karena koneksi internet terputus.');
       return;
     }
+    _isNavigatingBack = false;
     setState(() {
       _activeRole = PreviewUserRole.customer;
       _loggedInEmail = null;
@@ -263,34 +466,57 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
   }
 
   void _setTableAndEnterDashboard(int tableNumber) {
+    _isNavigatingBack = false;
     setState(() {
       _activeRole = PreviewUserRole.customer;
       _tableNumber = tableNumber;
+      _selectedTableId = null;
+      _isSelectingTable = false;
       _selectedTarget = PreviewScreenTarget.landing;
     });
     _showFeedback('Meja #${tableNumber.toString().padLeft(2, '0')} dipilih');
   }
 
   void _enterWithoutTable() {
+    _isNavigatingBack = false;
     setState(() {
       _activeRole = PreviewUserRole.customer;
       _tableNumber = null;
+      _selectedTableId = null;
+      _isSelectingTable = false;
       _selectedTarget = PreviewScreenTarget.landing;
     });
   }
 
-  Future<void> _handleOrderHerePressed() async {
-    if (_tableNumber == null) {
-      final shouldReturnToEntry = await showWeCafeNoTableDialog(context);
-      if (shouldReturnToEntry == true && mounted) {
-        _navigateTo(PreviewScreenTarget.qrEntry);
-      }
+  void _beginTableSelection() {
+    if (ref.read(supabaseClientProvider).auth.currentUser == null) {
+      _showFeedback('Masuk dengan akun pelanggan sebelum memilih meja.');
+      _navigateTo(PreviewScreenTarget.auth);
       return;
     }
-    _navigateTo(PreviewScreenTarget.menuCatalog);
+    _isNavigatingBack = false;
+    setState(() {
+      _isSelectingTable = true;
+      _selectedTarget = PreviewScreenTarget.menuCatalog;
+    });
+  }
+
+  void _selectCustomerTable(CafeTableModel table) {
+    _isNavigatingBack = false;
+    setState(() {
+      _selectedTableId = table.id;
+      _tableNumber = table.tableNumber;
+      _isSelectingTable = false;
+      _selectedTarget = PreviewScreenTarget.menuCatalog;
+    });
+  }
+
+  void _handleOrderHerePressed() {
+    _beginTableSelection();
   }
 
   void _updateCartQuantity(PreviewMenuItem menu, int delta) {
+    if (delta != 0) _hapticFeedback();
     setState(() {
       final index = _cart.indexWhere((item) => item.menu.id == menu.id);
       if (index == -1 && delta > 0) {
@@ -329,8 +555,14 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
       _showFeedback('Keranjang masih kosong.');
       return;
     }
+    if (_selectedTableId == null) {
+      _showFeedback('Pilih meja yang tersedia terlebih dahulu.');
+      _beginTableSelection();
+      return;
+    }
     final method = await showWeCafePaymentMethodDialog(context);
     if (method != null && mounted) {
+      _isNavigatingBack = false;
       setState(() {
         _selectedPaymentMethod = method;
         _selectedTarget = PreviewScreenTarget.payment;
@@ -338,106 +570,800 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
     }
   }
 
-  void _confirmCustomerPayment() {
+  Future<void> _confirmCustomerPayment() async {
     if (_cart.isEmpty) {
       _showFeedback('Keranjang kosong.');
       return;
     }
-    final table = _tableNumber ?? 23;
-    final stamp = DateTime.now().millisecondsSinceEpoch.toString().substring(7);
-    final newOrderId = 'ord-${table.toString().padLeft(2, '0')}$stamp';
+    if (ref.read(supabaseClientProvider).auth.currentUser == null) {
+      _showFeedback('Masuk dengan akun pelanggan untuk mengirim pesanan.');
+      _navigateTo(PreviewScreenTarget.auth);
+      return;
+    }
 
-    final newOrder = PreviewOrderModel(
-      id: newOrderId,
-      tableNumber: table,
-      status: 'pending',
-      totalPrice: _cartTotalPrice,
-      createdAtLabel: _currentTimeLabel(),
-      paymentMethod: _selectedPaymentMethod,
-      isPaid: false,
-      kitchenCompleted: false,
-      items: List<PreviewOrderItem>.generate(_cart.length, (i) {
-        final cartItem = _cart[i];
-        return PreviewOrderItem(
-          id: '$newOrderId-item-$i',
-          menuName: cartItem.menu.name,
-          quantity: cartItem.quantity,
-          price: cartItem.menu.price,
-          notes: cartItem.notes,
-        );
-      }),
-    );
+    final tableNumber = _tableNumber;
+    final selectedTableId = _selectedTableId;
+    if (tableNumber == null || selectedTableId == null) {
+      _showFeedback('Pilih meja yang tersedia sebelum mengirim pesanan.');
+      _beginTableSelection();
+      return;
+    }
+    if (_isSubmittingOrder) return;
 
+    setState(() => _isSubmittingOrder = true);
+    try {
+      final repository = ref.read(cafeRepositoryProvider);
+      final tableId = await repository.fetchAvailableTableId(
+        tableNumber: tableNumber,
+      );
+      if (tableId != selectedTableId) {
+        throw TableUnavailableException(tableNumber);
+      }
+      final order = await repository.placeOrder(
+        tableId: tableId,
+        totalPrice: _cartTotalPrice,
+        items: _cart
+            .map(
+              (item) => OrderLineDraft(
+                menuId: item.menu.id,
+                quantity: item.quantity,
+                notes: item.notes,
+              ),
+            )
+            .toList(growable: false),
+      );
+      _finishCustomerOrder(order.id, tableNumber: tableNumber);
+    } on OrderRefreshException catch (error) {
+      _finishCustomerOrder(
+        error.orderId,
+        tableNumber: tableNumber,
+        detailsNeedRefresh: true,
+      );
+    } on TableUnavailableException catch (error) {
+      if (mounted) {
+        _isNavigatingBack = false;
+        setState(() {
+          _selectedTableId = null;
+          _isSelectingTable = true;
+          _selectedTarget = PreviewScreenTarget.menuCatalog;
+        });
+      }
+      _showFeedback(error.toString());
+    } on PostgrestException catch (error) {
+      _showFeedback('Gagal mengirim pesanan: ${error.message}');
+    } on ClientException {
+      _showFeedback('Gagal mengirim pesanan: periksa koneksi internet.');
+    } on TimeoutException {
+      _showFeedback('Gagal mengirim pesanan: server tidak merespons.');
+    } on StateError catch (error) {
+      _showFeedback('Gagal mengirim pesanan: ${error.message}');
+    } on ArgumentError catch (error) {
+      _showFeedback('Gagal mengirim pesanan: ${error.message}');
+    } finally {
+      if (mounted && _isSubmittingOrder) {
+        setState(() => _isSubmittingOrder = false);
+      }
+    }
+  }
+
+  void _finishCustomerOrder(
+    String orderId, {
+    required int tableNumber,
+    bool detailsNeedRefresh = false,
+  }) {
+    if (!mounted) return;
+    _isNavigatingBack = false;
     setState(() {
-      _orders = <PreviewOrderModel>[newOrder, ..._orders];
-      _activeCustomerOrderId = newOrder.id;
-      _activeCashierOrderId = newOrder.id;
+      _activeCustomerOrderId = orderId;
       _cart = <PreviewCartItem>[];
+      _isSubmittingOrder = false;
       _selectedTarget = PreviewScreenTarget.orderStatus;
     });
+    final tableLabel = tableNumber.toString().padLeft(2, '0');
     _showFeedback(
-      'Pesanan Meja #${newOrder.paddedTable} berhasil dikirim ke kasir',
+      detailsNeedRefresh
+          ? 'Pesanan Meja #$tableLabel tersimpan, tetapi detail belum dapat dimuat. Periksa riwayat pesanan.'
+          : 'Pesanan Meja #$tableLabel berhasil dikirim ke kasir.',
     );
   }
 
-  void _saveCashierPaymentStatus(String orderId, bool isPaid) {
-    final nowLabel = _currentTimeLabel();
-    setState(() {
-      _orders = _orders.map((order) {
-        if (order.id != orderId) return order;
-        if (isPaid) {
-          return order.copyWith(
-            isPaid: true,
-            status: order.kitchenCompleted ? 'paid' : 'preparing',
-            paidAtLabel: order.paidAtLabel ?? nowLabel,
-          );
-        }
-        return order.copyWith(
-          isPaid: false,
-          kitchenCompleted: false,
-          status: 'pending',
-        );
-      }).toList();
-      _selectedTarget = PreviewScreenTarget.cashierDashboard;
-    });
-    _showFeedback(
-      isPaid
+  Future<void> _saveCashierPaymentStatus(String orderId, bool isPaid) {
+    return _runStaffAction(
+      failureMessage: 'Gagal memperbarui status pembayaran',
+      action: () => ref
+          .read(cafeRepositoryProvider)
+          .setOrderPaid(orderId: orderId, isPaid: isPaid),
+      successMessage: isPaid
           ? 'Pembayaran lunas • Pesanan diteruskan ke Dapur'
           : 'Status diperbarui: Belum Dibayar',
+      onSuccess: () => setState(
+        () => _selectedTarget = PreviewScreenTarget.cashierDashboard,
+      ),
     );
   }
 
-  void _toggleKitchenItem(String orderId, String itemId) {
-    setState(() {
-      _orders = _orders.map((order) {
-        if (order.id != orderId) return order;
-        final updatedItems = order.items
+  Future<void> _setKitchenItemDone(String orderId, String itemId, bool isDone) {
+    return _runStaffAction(
+      failureMessage: 'Gagal memperbarui progres item',
+      action: () => ref
+          .read(cafeRepositoryProvider)
+          .setKitchenItemDone(orderId: orderId, itemId: itemId, isDone: isDone),
+    );
+  }
+
+  Future<void> _confirmKitchenFinish(String orderId) {
+    return _runStaffAction(
+      failureMessage: 'Gagal menyelesaikan pesanan',
+      action: () =>
+          ref.read(cafeRepositoryProvider).completeKitchenOrder(orderId),
+      successMessage: 'Pesanan selesai dimasak dan siap disajikan',
+    );
+  }
+
+  Future<void> _runStaffAction({
+    required String failureMessage,
+    required Future<void> Function() action,
+    String? successMessage,
+    VoidCallback? onSuccess,
+  }) async {
+    try {
+      await action();
+      if (!mounted) return;
+      if (onSuccess != null) _isNavigatingBack = false;
+      onSuccess?.call();
+      if (successMessage != null) _showFeedback(successMessage);
+    } on PostgrestException catch (error) {
+      _showFeedback('$failureMessage: ${error.message}');
+    } on ClientException {
+      _showFeedback('$failureMessage: periksa koneksi internet.');
+    } on TimeoutException {
+      _showFeedback('$failureMessage: server tidak merespons.');
+    } on StateError catch (error) {
+      _showFeedback('$failureMessage: ${error.message}');
+    }
+  }
+
+  Widget _buildCustomerOrderHistoryScreen({required bool isOffline}) {
+    final userId = ref.read(supabaseClientProvider).auth.currentUser?.id;
+    if (userId == null) {
+      return CustomerOrderHistoryPreview(
+        tableNumber: _tableNumber,
+        orders: const [],
+        isLoading: false,
+        errorMessage: 'Silakan masuk untuk melihat riwayat pesanan.',
+        isOffline: isOffline,
+        onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
+        onBack: () => _navigateTo(PreviewScreenTarget.landing, isBack: true),
+        onSelectOrder: _openCustomerOrder,
+        onRefresh: () async {},
+        onRetryOffline: () =>
+            setState(() => _selectedState = PreviewViewState.normal),
+        onLongPressLogo: _openHiddenPreviewTools,
+      );
+    }
+
+    final provider = customerOrderHistoryProvider(userId);
+    final history = ref.watch(provider);
+
+    return history.when(
+      data: (entries) => CustomerOrderHistoryPreview(
+        tableNumber: _tableNumber,
+        orders: entries.map(_toPreviewOrder).toList(growable: false),
+        isLoading: false,
+        errorMessage: null,
+        isOffline: isOffline,
+        onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
+        onBack: () => _navigateTo(PreviewScreenTarget.landing, isBack: true),
+        onSelectOrder: _openCustomerOrder,
+        onRefresh: () async => ref.invalidate(provider),
+        onRetryOffline: () {
+          setState(() => _selectedState = PreviewViewState.normal);
+          ref.invalidate(provider);
+        },
+        onLongPressLogo: _openHiddenPreviewTools,
+      ),
+      error: (error, _) => CustomerOrderHistoryPreview(
+        tableNumber: _tableNumber,
+        orders: const [],
+        isLoading: false,
+        errorMessage: _streamErrorMessage(error),
+        isOffline: isOffline,
+        onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
+        onBack: () => _navigateTo(PreviewScreenTarget.landing, isBack: true),
+        onSelectOrder: _openCustomerOrder,
+        onRefresh: () async => ref.invalidate(provider),
+        onRetryOffline: () {
+          setState(() => _selectedState = PreviewViewState.normal);
+          ref.invalidate(provider);
+        },
+        onLongPressLogo: _openHiddenPreviewTools,
+      ),
+      loading: () => CustomerOrderHistoryPreview(
+        tableNumber: _tableNumber,
+        orders: const [],
+        isLoading: true,
+        errorMessage: null,
+        isOffline: isOffline,
+        onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
+        onBack: () => _navigateTo(PreviewScreenTarget.landing, isBack: true),
+        onSelectOrder: _openCustomerOrder,
+        onRefresh: () async => ref.invalidate(provider),
+        onRetryOffline: () {
+          setState(() => _selectedState = PreviewViewState.normal);
+          ref.invalidate(provider);
+        },
+        onLongPressLogo: _openHiddenPreviewTools,
+      ),
+    );
+  }
+
+  Widget _buildCustomerMenuCatalog({required bool isOffline}) {
+    final provider = cafeTablesProvider;
+    final tablesState = ref.watch(provider);
+    return tablesState.when(
+      data: (tables) {
+        CafeTableModel? selectedTable;
+        for (final table in tables) {
+          if (table.id == _selectedTableId) {
+            selectedTable = table;
+            break;
+          }
+        }
+
+        final selectedTableAvailable =
+            selectedTable?.status == CafeTableStatus.available;
+        if (_isSelectingTable || !selectedTableAvailable) {
+          final notice = _selectedTableId != null
+              ? 'Meja yang dipilih sudah terisi atau tidak tersedia. Pilih meja lain.'
+              : null;
+          return TableSelectionPreview(
+            tables: tables,
+            selectedTableId: _selectedTableId,
+            isOffline: isOffline,
+            notice: notice,
+            onSelectTable: _selectCustomerTable,
+            onBack: () =>
+                _navigateTo(PreviewScreenTarget.landing, isBack: true),
+            onRetryOffline: () {
+              setState(() => _selectedState = PreviewViewState.normal);
+              ref.invalidate(provider);
+            },
+            onLongPressLogo: _openHiddenPreviewTools,
+          );
+        }
+        return _buildAvailableMenuCatalog(
+          isOffline: isOffline,
+          tableNumber: selectedTable!.tableNumber,
+        );
+      },
+      error: (error, _) => _StatePreviewWrapper(
+        target: PreviewScreenTarget.menuCatalog,
+        tableNumber: _tableNumber,
+        onTapTable: _beginTableSelection,
+        onLongPressLogo: _openHiddenPreviewTools,
+        child: EmptyErrorView.error(
+          title: 'Gagal memuat status meja',
+          message: _streamErrorMessage(error),
+          onAction: () => ref.invalidate(provider),
+        ),
+      ),
+      loading: () => _StatePreviewWrapper(
+        target: PreviewScreenTarget.menuCatalog,
+        tableNumber: _tableNumber,
+        onTapTable: _beginTableSelection,
+        onLongPressLogo: _openHiddenPreviewTools,
+        child: const OrderListSkeleton(itemCount: 3),
+      ),
+    );
+  }
+
+  Widget _buildAvailableMenuCatalog({
+    required bool isOffline,
+    required int tableNumber,
+  }) {
+    final provider = availableMenusProvider;
+    final menusState = ref.watch(provider);
+    return menusState.when(
+      data: (items) {
+        final menus = items
             .map(
-              (item) => item.id == itemId
-                  ? item.copyWith(isKitchenDone: !item.isKitchenDone)
-                  : item,
+              (item) => PreviewMenuItem(
+                id: item.id,
+                name: item.name,
+                category: item.category,
+                price: item.price,
+                imageUrl: item.imageUrl ?? '',
+              ),
             )
-            .toList();
-        return order.copyWith(items: updatedItems);
-      }).toList();
+            .toList(growable: false);
+        if (menus.isEmpty) {
+          return _StatePreviewWrapper(
+            target: PreviewScreenTarget.menuCatalog,
+            tableNumber: _tableNumber,
+            onTapTable: _beginTableSelection,
+            onLongPressLogo: _openHiddenPreviewTools,
+            child: EmptyErrorView.empty(
+              title: 'Menu belum tersedia',
+              message: 'Belum ada menu aktif yang dapat dipesan.',
+              icon: Icons.restaurant_menu_rounded,
+              actionLabel: 'Muat ulang',
+              onAction: () => ref.invalidate(provider),
+            ),
+          );
+        }
+
+        final categories = menus.map((menu) => menu.category).toSet().toList()
+          ..sort();
+        final selectedCategory = categories.contains(_selectedCategory)
+            ? _selectedCategory
+            : categories.first;
+        return MenuCatalogPreview(
+          tableNumber: tableNumber,
+          categories: categories,
+          selectedCategory: selectedCategory,
+          searchQuery: _searchQuery,
+          menus: menus,
+          cart: _cart,
+          cartTotalCount: _cartTotalCount,
+          cartTotalPrice: _cartTotalPrice,
+          isOffline: isOffline,
+          onTapTableBadge: _beginTableSelection,
+          onOpenInfo: () => _navigateTo(PreviewScreenTarget.landing),
+          onOpenHistory: _openOrderHistory,
+          onSelectCategory: (category) =>
+              setState(() => _selectedCategory = category),
+          onSearchChanged: (query) => setState(() => _searchQuery = query),
+          onUpdateQuantity: _updateCartQuantity,
+          onOpenCart: () => _navigateTo(PreviewScreenTarget.cartSheet),
+          onRetryOffline: () {
+            setState(() => _selectedState = PreviewViewState.normal);
+            ref.invalidate(provider);
+          },
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      },
+      error: (error, _) => _StatePreviewWrapper(
+        target: PreviewScreenTarget.menuCatalog,
+        tableNumber: _tableNumber,
+        onTapTable: _beginTableSelection,
+        onLongPressLogo: _openHiddenPreviewTools,
+        child: EmptyErrorView.error(
+          title: 'Gagal memuat menu',
+          message: _streamErrorMessage(error),
+          onAction: () => ref.invalidate(provider),
+        ),
+      ),
+      loading: () => _StatePreviewWrapper(
+        target: PreviewScreenTarget.menuCatalog,
+        tableNumber: _tableNumber,
+        onTapTable: _beginTableSelection,
+        onLongPressLogo: _openHiddenPreviewTools,
+        child: const MenuGridSkeleton(itemCount: 4),
+      ),
+    );
+  }
+
+  void _openCustomerOrder(String orderId) {
+    _isNavigatingBack = false;
+    setState(() {
+      _activeCustomerOrderId = orderId;
+      _selectedTarget = PreviewScreenTarget.orderStatus;
     });
   }
 
-  void _confirmKitchenFinish(String orderId) {
-    setState(() {
-      _orders = _orders.map((order) {
-        if (order.id != orderId) return order;
-        final allDoneItems = order.items
-            .map((item) => item.copyWith(isKitchenDone: true))
-            .toList();
-        return order.copyWith(
-          items: allDoneItems,
-          kitchenCompleted: true,
-          status: 'paid',
+  Widget _buildCustomerOrderStatus({required bool isOffline}) {
+    final previewOrder = _previewOrderById(_activeCustomerOrderId);
+    final userId = ref.read(supabaseClientProvider).auth.currentUser?.id;
+    if (userId == null) {
+      return previewOrder == null
+          ? _buildMissingCustomerOrder()
+          : _customerOrderStatusView(previewOrder, isOffline);
+    }
+
+    final history = ref.watch(customerOrderHistoryProvider(userId));
+    return history.when(
+      data: (entries) {
+        for (final entry in entries) {
+          if (entry.order.id == _activeCustomerOrderId) {
+            return _customerOrderStatusView(_toPreviewOrder(entry), isOffline);
+          }
+        }
+        return previewOrder == null
+            ? _buildMissingCustomerOrder()
+            : _customerOrderStatusView(previewOrder, isOffline);
+      },
+      error: (error, _) => previewOrder == null
+          ? _buildCustomerOrderStatusError(error)
+          : _customerOrderStatusView(previewOrder, isOffline),
+      loading: () => previewOrder == null
+          ? _StatePreviewWrapper(
+              target: PreviewScreenTarget.orderStatus,
+              tableNumber: _tableNumber,
+              onTapTable: () => _navigateTo(PreviewScreenTarget.qrEntry),
+              onLongPressLogo: _openHiddenPreviewTools,
+              child: const OrderListSkeleton(itemCount: 1),
+            )
+          : _customerOrderStatusView(previewOrder, isOffline),
+    );
+  }
+
+  Widget _customerOrderStatusView(PreviewOrderModel order, bool isOffline) {
+    return CustomerOrderStatusPreview(
+      order: order,
+      isOffline: isOffline,
+      onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
+      onOrderMore: () => _navigateTo(PreviewScreenTarget.menuCatalog),
+      onViewHistory: _openOrderHistory,
+      onRetryOffline: () =>
+          setState(() => _selectedState = PreviewViewState.normal),
+      onLongPressLogo: _openHiddenPreviewTools,
+    );
+  }
+
+  PreviewOrderModel? _previewOrderById(String orderId) {
+    for (final order in _previewOrders) {
+      if (order.id == orderId) return order;
+    }
+    return null;
+  }
+
+  Widget _buildMissingCustomerOrder() {
+    return _StatePreviewWrapper(
+      target: PreviewScreenTarget.orderStatus,
+      tableNumber: _tableNumber,
+      onTapTable: () => _navigateTo(PreviewScreenTarget.qrEntry),
+      onLongPressLogo: _openHiddenPreviewTools,
+      child: EmptyErrorView.empty(
+        title: 'Pesanan tidak ditemukan',
+        message: 'Pesanan ini tidak tersedia pada akun yang sedang masuk.',
+        actionLabel: 'Buka Riwayat',
+        onAction: _openOrderHistory,
+      ),
+    );
+  }
+
+  Widget _buildCustomerOrderStatusError(Object error) {
+    return _StatePreviewWrapper(
+      target: PreviewScreenTarget.orderStatus,
+      tableNumber: _tableNumber,
+      onTapTable: () => _navigateTo(PreviewScreenTarget.qrEntry),
+      onLongPressLogo: _openHiddenPreviewTools,
+      child: EmptyErrorView.error(
+        title: 'Gagal memuat status pesanan',
+        message: _streamErrorMessage(error),
+        onAction: _openOrderHistory,
+      ),
+    );
+  }
+
+  Widget _buildStaffRoute({
+    required PreviewScreenTarget target,
+    required bool isOffline,
+  }) {
+    final userId = ref.read(supabaseClientProvider).auth.currentUser?.id;
+    if (userId == null) {
+      return _staffStateWrapper(
+        target: target,
+        child: EmptyErrorView.error(
+          title: 'Sesi staf tidak ditemukan',
+          message: 'Silakan masuk kembali dengan akun staf.',
+          onAction: () => _navigateTo(PreviewScreenTarget.auth),
+        ),
+      );
+    }
+
+    final provider = staffOrdersProvider(userId);
+    final tablesState = ref.watch(cafeTablesProvider);
+    return ref
+        .watch(provider)
+        .when(
+          data: (entries) => _withTableStatusStrip(
+            tablesState,
+            _buildStaffWorkspace(
+              target: target,
+              userId: userId,
+              isOffline: isOffline,
+              orders: entries.map(_toPreviewStaffOrder).toList(growable: false),
+            ),
+          ),
+          error: (error, _) => _staffStateWrapper(
+            target: target,
+            child: EmptyErrorView.error(
+              title: 'Gagal memuat antrean pesanan',
+              message: _streamErrorMessage(error),
+              onAction: () => ref.invalidate(provider),
+            ),
+          ),
+          loading: () => _staffStateWrapper(
+            target: target,
+            child: _buildLoadingPlaceholder(target),
+          ),
         );
-      }).toList();
-    });
-    _showFeedback('Pesanan selesai dimasak dan siap disajikan');
+  }
+
+  Widget _withTableStatusStrip(
+    AsyncValue<List<CafeTableModel>> tablesState,
+    Widget workspace,
+  ) {
+    return Column(
+      children: [
+        _buildStaffTableStatusStrip(tablesState),
+        Expanded(child: workspace),
+      ],
+    );
+  }
+
+  Widget _buildStaffTableStatusStrip(
+    AsyncValue<List<CafeTableModel>> tablesState,
+  ) {
+    return tablesState.when(
+      data: (tables) {
+        final availableCount = tables
+            .where((table) => table.status == CafeTableStatus.available)
+            .length;
+        return Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.md,
+            vertical: AppSpacing.sm,
+          ),
+          color: AppColors.blushCard,
+          child: Row(
+            children: [
+              Text(
+                'Meja $availableCount/${tables.length} tersedia',
+                style: const TextStyle(
+                  color: AppColors.rosePrimaryDark,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: tables.isEmpty
+                    ? const Text(
+                        'Belum ada data meja.',
+                        style: TextStyle(color: AppColors.textSecondary),
+                      )
+                    : SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: tables
+                              .map((table) {
+                                final isAvailable =
+                                    table.status == CafeTableStatus.available;
+                                final color = isAvailable
+                                    ? Colors.green.shade700
+                                    : AppColors.cameraAlertRed;
+                                return Padding(
+                                  padding: const EdgeInsets.only(
+                                    right: AppSpacing.xs,
+                                  ),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: AppSpacing.sm,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.white,
+                                      borderRadius: BorderRadius.circular(
+                                        AppRadius.pill,
+                                      ),
+                                      border: Border.all(color: color),
+                                    ),
+                                    child: Text(
+                                      '#${table.tableNumber.toString().padLeft(2, '0')} ${table.status.label}',
+                                      style: TextStyle(
+                                        color: color,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              })
+                              .toList(growable: false),
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
+      error: (error, _) => Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.xs,
+        ),
+        color: AppColors.blushCard,
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Status meja gagal dimuat: ${_streamErrorMessage(error)}',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: AppColors.cameraAlertRed,
+                  fontSize: 11,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Muat ulang status meja',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => ref.invalidate(cafeTablesProvider),
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+            ),
+          ],
+        ),
+      ),
+      loading: () => const Padding(
+        padding: EdgeInsets.all(AppSpacing.sm),
+        child: LinearProgressIndicator(minHeight: 2),
+      ),
+    );
+  }
+
+  Widget _buildStaffWorkspace({
+    required PreviewScreenTarget target,
+    required String userId,
+    required bool isOffline,
+    required List<PreviewOrderModel> orders,
+  }) {
+    final isAdminView = _activeRole == PreviewUserRole.admin;
+    void retry() {
+      setState(() => _selectedState = PreviewViewState.normal);
+      ref.invalidate(staffOrdersProvider(userId));
+    }
+
+    switch (target) {
+      case PreviewScreenTarget.adminDashboard:
+        return AdminDashboardPreview(
+          orders: orders,
+          isOffline: isOffline,
+          onOpenCashier: () =>
+              _navigateTo(PreviewScreenTarget.cashierDashboard),
+          onOpenKitchen: () =>
+              _navigateTo(PreviewScreenTarget.kitchenDashboard),
+          onLogout: _logoutToEntry,
+          onRetryOffline: retry,
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.cashierDashboard:
+        return CashierDashboardPreview(
+          orders: orders,
+          isOffline: isOffline,
+          onSelectOrder: (orderId) {
+            _isNavigatingBack = false;
+            setState(() {
+              _activeCashierOrderId = orderId;
+              _selectedTarget = PreviewScreenTarget.cashierOrderDetail;
+            });
+          },
+          onOpenDailyTotal: () =>
+              _navigateTo(PreviewScreenTarget.cashierDailyTotal),
+          onLogout: isAdminView
+              ? () => _navigateTo(PreviewScreenTarget.adminDashboard)
+              : _logoutToEntry,
+          onRetryOffline: retry,
+          isAdminView: isAdminView,
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.cashierOrderDetail:
+        final matchingOrder = orders.where(
+          (order) => order.id == _activeCashierOrderId,
+        );
+        if (matchingOrder.isEmpty) {
+          return _missingStaffOrder(target);
+        }
+        final order = matchingOrder.first;
+        return CashierOrderDetailPreview(
+          order: order,
+          isOffline: isOffline,
+          onSavePaymentStatus: (isPaid) =>
+              unawaited(_saveCashierPaymentStatus(order.id, isPaid)),
+          onBack: () =>
+              _navigateTo(PreviewScreenTarget.cashierDashboard, isBack: true),
+          onOpenDailyTotal: () =>
+              _navigateTo(PreviewScreenTarget.cashierDailyTotal),
+          onRetryOffline: retry,
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.cashierDailyTotal:
+        return CashierDailyTotalPreview(
+          orders: orders,
+          isOffline: isOffline,
+          onSelectOrder: (orderId) {
+            _isNavigatingBack = false;
+            setState(() {
+              _activeCashierOrderId = orderId;
+              _selectedTarget = PreviewScreenTarget.cashierOrderDetail;
+            });
+          },
+          onBack: () =>
+              _navigateTo(PreviewScreenTarget.cashierDashboard, isBack: true),
+          onRetryOffline: retry,
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.kitchenDashboard:
+        return KitchenDashboardPreview(
+          orders: orders,
+          isOffline: isOffline,
+          onToggleKitchenItem: (orderId, itemId) {
+            for (final order in orders) {
+              if (order.id != orderId) continue;
+              for (final item in order.items) {
+                if (item.id == itemId) {
+                  unawaited(
+                    _setKitchenItemDone(orderId, itemId, !item.isKitchenDone),
+                  );
+                  return;
+                }
+              }
+            }
+          },
+          onConfirmKitchenOrderFinish: (orderId) =>
+              unawaited(_confirmKitchenFinish(orderId)),
+          onLogout: isAdminView
+              ? () => _navigateTo(PreviewScreenTarget.adminDashboard)
+              : _logoutToEntry,
+          onRetryOffline: retry,
+          isAdminView: isAdminView,
+          onLongPressLogo: _openHiddenPreviewTools,
+        );
+      case PreviewScreenTarget.splash:
+      case PreviewScreenTarget.qrEntry:
+      case PreviewScreenTarget.auth:
+      case PreviewScreenTarget.landing:
+      case PreviewScreenTarget.menuCatalog:
+      case PreviewScreenTarget.cartSheet:
+      case PreviewScreenTarget.payment:
+      case PreviewScreenTarget.orderStatus:
+      case PreviewScreenTarget.orderHistory:
+      case PreviewScreenTarget.designSystem:
+        return const SizedBox.shrink();
+    }
+  }
+
+  Widget _staffStateWrapper({
+    required PreviewScreenTarget target,
+    required Widget child,
+  }) {
+    return _StatePreviewWrapper(
+      target: target,
+      tableNumber: _tableNumber,
+      onTapTable: () => _navigateTo(PreviewScreenTarget.qrEntry),
+      onLongPressLogo: _openHiddenPreviewTools,
+      child: child,
+    );
+  }
+
+  Widget _missingStaffOrder(PreviewScreenTarget target) {
+    return _staffStateWrapper(
+      target: target,
+      child: EmptyErrorView.empty(
+        title: 'Pesanan tidak ditemukan',
+        message: 'Pesanan ini mungkin sudah berubah atau dihapus.',
+        actionLabel: 'Kembali ke Kasir',
+        onAction: () => _navigateTo(PreviewScreenTarget.cashierDashboard),
+      ),
+    );
+  }
+
+  String _streamErrorMessage(Object error) {
+    if (error is PostgrestException) {
+      return 'Supabase: ${error.message}';
+    }
+    if (error is ClientException) {
+      return 'Tidak dapat terhubung. Periksa koneksi internet.';
+    }
+    if (error is TimeoutException) {
+      return 'Server tidak merespons. Coba muat ulang.';
+    }
+    if (error is FormatException) {
+      return 'Data pesanan tidak valid: ${error.message}';
+    }
+    if (error is StateError) return error.message;
+    return error.toString();
   }
 
   /// Hidden preview tools sheet opened by long-pressing the `WeCafe` logo.
@@ -554,9 +1480,46 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(child: _buildCurrentScreen()),
+    final userId = ref.read(supabaseClientProvider).auth.currentUser?.id;
+    if (userId != null) {
+      ref.listen(
+        customerOrderHistoryProvider(userId),
+        _handleCustomerOrderHistoryChanged,
+      );
+    }
+
+    return PopScope(
+      canPop: _selectedTarget == PreviewScreenTarget.splash,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        final target = _backTarget();
+        if (target != null) _navigateTo(target, isBack: true);
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 380),
+          switchInCurve: Curves.easeInOutCubic,
+          switchOutCurve: Curves.easeInOutCubic,
+          transitionBuilder: (child, animation) {
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeInOutCubic,
+            );
+            return SlideTransition(
+              position: Tween<Offset>(
+                begin: Offset(_isNavigatingBack ? 1 : -1, 0),
+                end: Offset.zero,
+              ).animate(curved),
+              child: FadeTransition(opacity: curved, child: child),
+            );
+          },
+          child: SafeArea(
+            key: ValueKey<PreviewScreenTarget>(_selectedTarget),
+            child: _buildCurrentScreen(),
+          ),
+        ),
+      ),
     );
   }
 
@@ -568,7 +1531,8 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
           children: [
             WeCafeHeader(
               badgeMode: WeCafeHeaderBadgeMode.none,
-              onBack: () => _navigateTo(PreviewScreenTarget.splash),
+              onBack: () =>
+                  _navigateTo(PreviewScreenTarget.splash, isBack: true),
               onLongPressLogo: _openHiddenPreviewTools,
             ),
             const SizedBox(height: AppSpacing.md),
@@ -603,6 +1567,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
           icon: Icons.local_cafe_outlined,
           actionLabel: 'Kembali',
           onAction: () {
+            _isNavigatingBack = true;
             setState(() {
               _selectedState = PreviewViewState.normal;
               _selectedTarget = PreviewScreenTarget.qrEntry;
@@ -653,7 +1618,8 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
           currentRole: _activeRole,
           onAuthenticate: _handleAuthenticate,
           onRegister: _handleRegistration,
-          onBackToEntry: () => _navigateTo(PreviewScreenTarget.qrEntry),
+          onBackToEntry: () =>
+              _navigateTo(PreviewScreenTarget.qrEntry, isBack: true),
           onRetryOffline: () =>
               setState(() => _selectedState = PreviewViewState.normal),
           onLongPressLogo: _openHiddenPreviewTools,
@@ -665,7 +1631,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
           isOffline: isOffline,
           onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
           onOpenAuth: () => _navigateTo(PreviewScreenTarget.auth),
-          onOpenHistory: () => _navigateTo(PreviewScreenTarget.orderHistory),
+          onOpenHistory: _openOrderHistory,
           onOpenMaps: () => _showFeedback(
             'Membuka Google Maps: ${PreviewCafeLocation.shortLocation} (${PreviewCafeLocation.coordinatesLabel})',
           ),
@@ -677,35 +1643,16 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
           onLongPressLogo: _openHiddenPreviewTools,
         );
       case PreviewScreenTarget.menuCatalog:
-        return MenuCatalogPreview(
-          tableNumber: _tableNumber ?? 23,
-          categories: PreviewDummyData.categories,
-          selectedCategory: _selectedCategory,
-          searchQuery: _searchQuery,
-          menus: PreviewDummyData.menus,
-          cart: _cart,
-          cartTotalCount: _cartTotalCount,
-          cartTotalPrice: _cartTotalPrice,
-          isOffline: isOffline,
-          onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
-          onOpenInfo: () => _navigateTo(PreviewScreenTarget.landing),
-          onOpenHistory: () => _navigateTo(PreviewScreenTarget.orderHistory),
-          onSelectCategory: (cat) => setState(() => _selectedCategory = cat),
-          onSearchChanged: (q) => setState(() => _searchQuery = q),
-          onUpdateQuantity: _updateCartQuantity,
-          onOpenCart: () => _navigateTo(PreviewScreenTarget.cartSheet),
-          onRetryOffline: () =>
-              setState(() => _selectedState = PreviewViewState.normal),
-          onLongPressLogo: _openHiddenPreviewTools,
-        );
+        return _buildCustomerMenuCatalog(isOffline: isOffline);
       case PreviewScreenTarget.cartSheet:
         return CartAndBillPreview(
-          tableNumber: _tableNumber ?? 23,
+          tableNumber: _tableNumber ?? 0,
           items: _cart,
           totalPrice: _cartTotalPrice,
           isOffline: isOffline,
-          onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
-          onBackToMenu: () => _navigateTo(PreviewScreenTarget.menuCatalog),
+          onTapTableBadge: _beginTableSelection,
+          onBackToMenu: () =>
+              _navigateTo(PreviewScreenTarget.menuCatalog, isBack: true),
           onUpdateQuantity: _updateCartQuantity,
           onUpdateNotes: _updateCartNotes,
           onPayNow: _handlePayNowPressed,
@@ -715,13 +1662,15 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
         );
       case PreviewScreenTarget.payment:
         return PaymentPreview(
-          tableNumber: _tableNumber ?? 23,
+          tableNumber: _tableNumber ?? 0,
           paymentMethod: _selectedPaymentMethod,
           totalPrice: _cartTotalPrice,
           itemCount: _cartTotalCount,
           isOffline: isOffline,
-          onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
-          onBackToCart: () => _navigateTo(PreviewScreenTarget.cartSheet),
+          isSubmitting: _isSubmittingOrder,
+          onTapTableBadge: _beginTableSelection,
+          onBackToCart: () =>
+              _navigateTo(PreviewScreenTarget.cartSheet, isBack: true),
           onSwitchMethod: (method) =>
               setState(() => _selectedPaymentMethod = method),
           onConfirmPayment: _confirmCustomerPayment,
@@ -730,89 +1679,19 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
           onLongPressLogo: _openHiddenPreviewTools,
         );
       case PreviewScreenTarget.orderStatus:
-        return CustomerOrderStatusPreview(
-          order: _activeCustomerOrder,
-          isOffline: isOffline,
-          onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
-          onOrderMore: () => _navigateTo(PreviewScreenTarget.menuCatalog),
-          onViewHistory: () => _navigateTo(PreviewScreenTarget.orderHistory),
-          onRetryOffline: () =>
-              setState(() => _selectedState = PreviewViewState.normal),
-          onLongPressLogo: _openHiddenPreviewTools,
-        );
+        return _buildCustomerOrderStatus(isOffline: isOffline);
       case PreviewScreenTarget.orderHistory:
-        return CustomerOrderHistoryPreview(
-          tableNumber: _tableNumber,
-          orders: _orders,
-          isOffline: isOffline,
-          onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
-          onBack: () => _navigateTo(PreviewScreenTarget.landing),
-          onSelectOrder: (orderId) {
-            setState(() {
-              _activeCustomerOrderId = orderId;
-              _selectedTarget = PreviewScreenTarget.orderStatus;
-            });
-          },
-          onRetryOffline: () =>
-              setState(() => _selectedState = PreviewViewState.normal),
-          onLongPressLogo: _openHiddenPreviewTools,
-        );
+        return _buildCustomerOrderHistoryScreen(isOffline: isOffline);
+      case PreviewScreenTarget.adminDashboard:
+        return _buildStaffRoute(target: _selectedTarget, isOffline: isOffline);
       case PreviewScreenTarget.cashierDashboard:
-        return CashierDashboardPreview(
-          orders: _orders,
-          isOffline: isOffline,
-          onSelectOrder: (orderId) {
-            setState(() {
-              _activeCashierOrderId = orderId;
-              _selectedTarget = PreviewScreenTarget.cashierOrderDetail;
-            });
-          },
-          onOpenDailyTotal: () =>
-              _navigateTo(PreviewScreenTarget.cashierDailyTotal),
-          onLogout: _logoutToEntry,
-          onRetryOffline: () =>
-              setState(() => _selectedState = PreviewViewState.normal),
-          onLongPressLogo: _openHiddenPreviewTools,
-        );
+        return _buildStaffRoute(target: _selectedTarget, isOffline: isOffline);
       case PreviewScreenTarget.cashierOrderDetail:
-        return CashierOrderDetailPreview(
-          order: _activeCashierOrder,
-          isOffline: isOffline,
-          onSavePaymentStatus: (isPaid) =>
-              _saveCashierPaymentStatus(_activeCashierOrder.id, isPaid),
-          onBack: () => _navigateTo(PreviewScreenTarget.cashierDashboard),
-          onOpenDailyTotal: () =>
-              _navigateTo(PreviewScreenTarget.cashierDailyTotal),
-          onRetryOffline: () =>
-              setState(() => _selectedState = PreviewViewState.normal),
-          onLongPressLogo: _openHiddenPreviewTools,
-        );
+        return _buildStaffRoute(target: _selectedTarget, isOffline: isOffline);
       case PreviewScreenTarget.cashierDailyTotal:
-        return CashierDailyTotalPreview(
-          orders: _orders,
-          isOffline: isOffline,
-          onSelectOrder: (orderId) {
-            setState(() {
-              _activeCashierOrderId = orderId;
-              _selectedTarget = PreviewScreenTarget.cashierOrderDetail;
-            });
-          },
-          onBack: () => _navigateTo(PreviewScreenTarget.cashierDashboard),
-          onRetryOffline: () =>
-              setState(() => _selectedState = PreviewViewState.normal),
-          onLongPressLogo: _openHiddenPreviewTools,
-        );
+        return _buildStaffRoute(target: _selectedTarget, isOffline: isOffline);
       case PreviewScreenTarget.kitchenDashboard:
-        return KitchenDashboardPreview(
-          orders: _orders,
-          isOffline: isOffline,
-          onToggleKitchenItem: _toggleKitchenItem,
-          onConfirmKitchenOrderFinish: _confirmKitchenFinish,
-          onLogout: _logoutToEntry,
-          onRetryOffline: () =>
-              setState(() => _selectedState = PreviewViewState.normal),
-          onLongPressLogo: _openHiddenPreviewTools,
-        );
+        return _buildStaffRoute(target: _selectedTarget, isOffline: isOffline);
       case PreviewScreenTarget.designSystem:
         return const SizedBox.shrink();
     }
@@ -827,6 +1706,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
       case PreviewScreenTarget.cashierDashboard:
       case PreviewScreenTarget.cashierDailyTotal:
       case PreviewScreenTarget.kitchenDashboard:
+      case PreviewScreenTarget.adminDashboard:
         return const OrderListSkeleton(itemCount: 3);
       case PreviewScreenTarget.splash:
       case PreviewScreenTarget.qrEntry:
@@ -879,6 +1759,7 @@ class _StatePreviewWrapper extends StatelessWidget {
       PreviewScreenTarget.cashierOrderDetail ||
       PreviewScreenTarget.cashierDailyTotal => WeCafeHeaderBadgeMode.cashier,
       PreviewScreenTarget.kitchenDashboard => WeCafeHeaderBadgeMode.kitchen,
+      PreviewScreenTarget.adminDashboard => WeCafeHeaderBadgeMode.admin,
       PreviewScreenTarget.splash ||
       PreviewScreenTarget.qrEntry ||
       PreviewScreenTarget.auth => WeCafeHeaderBadgeMode.none,

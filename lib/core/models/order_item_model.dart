@@ -3,32 +3,53 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 part 'order_item_model.freezed.dart';
 part 'order_item_model.g.dart';
 
-/// Embedded menu snapshot returned when joining `order_items` with `menus`.
-@freezed
-abstract class OrderMenuSnippet with _$OrderMenuSnippet {
-  const factory OrderMenuSnippet({
-    required String name,
-    @Default(0) int price,
-  }) = _OrderMenuSnippet;
-
-  factory OrderMenuSnippet.fromJson(Map<String, dynamic> json) =>
-      _$OrderMenuSnippetFromJson(json);
-}
-
-/// Represents an individual line item in `public.order_items`.
 @freezed
 abstract class OrderItemModel with _$OrderItemModel {
+  const OrderItemModel._();
+
   const factory OrderItemModel({
-    required String id,
-    @JsonKey(name: 'order_id') required String orderId,
+    @Default('') String id,
+    @JsonKey(name: 'order_id') String? orderId,
     @JsonKey(name: 'menu_id') required String menuId,
     required int quantity,
     String? notes,
     @JsonKey(name: 'is_kitchen_done') @Default(false) bool isKitchenDone,
-    @JsonKey(name: 'menus') OrderMenuSnippet? menu,
-    @JsonKey(name: 'created_at') DateTime? createdAt,
+    @JsonKey(name: 'menus') OrderMenuDetails? menu,
   }) = _OrderItemModel;
+
+  String get menuName => menu?.name ?? menuId;
 
   factory OrderItemModel.fromJson(Map<String, dynamic> json) =>
       _$OrderItemModelFromJson(json);
+}
+
+class OrderMenuDetails {
+  const OrderMenuDetails({required this.name, required this.price});
+
+  final String name;
+  final int price;
+
+  factory OrderMenuDetails.fromJson(Map<String, dynamic> json) {
+    final name = json['name'];
+    final price = json['price'];
+    if (name is! String || price is! num) {
+      throw const FormatException('Invalid menu details in order item.');
+    }
+
+    return OrderMenuDetails(name: name, price: price.toInt());
+  }
+
+  Map<String, dynamic> toJson() => {'name': name, 'price': price};
+}
+
+class OrderLineDraft {
+  const OrderLineDraft({
+    required this.menuId,
+    required this.quantity,
+    this.notes = '',
+  });
+
+  final String menuId;
+  final int quantity;
+  final String notes;
 }

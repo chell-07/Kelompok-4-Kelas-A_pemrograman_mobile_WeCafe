@@ -1,22 +1,14 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:wecafe/core/config/env.dart';
 
-/// Initializes the global [Supabase] singleton using `--dart-define` values.
+import '../env_config.dart';
+
 Future<void> initSupabase() async {
-  if (!Env.isConfigured) {
-    throw StateError(
-      'SUPABASE_URL dan SUPABASE_ANON_KEY belum dikonfigurasi melalui --dart-define.',
-    );
+  if (!EnvConfig.isConfigured) {
+    throw StateError('Supabase URL and publishable key must be configured.');
   }
 
   await Supabase.initialize(
-    url: Env.supabaseUrl,
-    publishableKey: Env.supabaseAnonKey,
+    url: EnvConfig.supabaseUrl,
+    publishableKey: EnvConfig.supabasePublishableKey,
   );
 }
-
-/// Provides the initialized [SupabaseClient] singleton across the app.
-final supabaseClientProvider = Provider<SupabaseClient>((ref) {
-  return Supabase.instance.client;
-});

@@ -1,22 +1,15 @@
 import 'package:flutter/material.dart';
+
 import '../app_theme.dart';
 import '../widgets/widgets.dart';
 import 'preview_models.dart';
 
 /// Badge mode shown on the top-left white circle in [WeCafeHeader].
-enum WeCafeHeaderBadgeMode {
-  none,
-  table,
-  cashier,
-  kitchen,
-}
+enum WeCafeHeaderBadgeMode { none, table, admin, cashier, kitchen }
 
 /// WeCafe cup emblem + wordmark matching `start and login.png`.
 class WeCafeBrandMark extends StatelessWidget {
-  const WeCafeBrandMark({
-    super.key,
-    this.compact = false,
-  });
+  const WeCafeBrandMark({super.key, this.compact = false});
 
   final bool compact;
 
@@ -165,6 +158,17 @@ class _HeaderCircleBadge extends StatelessWidget {
 
   Widget _buildBadgeContent() {
     switch (badgeMode) {
+      case WeCafeHeaderBadgeMode.admin:
+        return const Text(
+          'ADMIN\nMODE',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 9,
+            height: 1.15,
+            fontWeight: FontWeight.w900,
+            color: AppColors.rosePrimaryDark,
+          ),
+        );
       case WeCafeHeaderBadgeMode.cashier:
         return const Text(
           'CASHIER\nMODE',
@@ -295,10 +299,7 @@ class WeCafePhotoBox extends StatelessWidget {
 
 /// Interactive stylized Google Map card pinned to Kampus Teknik Unhas (Gowa).
 class TeknikUnhasMapCard extends StatelessWidget {
-  const TeknikUnhasMapCard({
-    super.key,
-    required this.onOpenMaps,
-  });
+  const TeknikUnhasMapCard({super.key, required this.onOpenMaps});
 
   final VoidCallback onOpenMaps;
 
@@ -319,9 +320,7 @@ class TeknikUnhasMapCard extends StatelessWidget {
         child: Stack(
           children: [
             Positioned.fill(
-              child: CustomPaint(
-                painter: _UnhasVectorMapPainter(),
-              ),
+              child: CustomPaint(painter: _UnhasVectorMapPainter()),
             ),
             // Pin at Kampus Teknik Unhas
             Align(
@@ -553,10 +552,7 @@ class _UnhasVectorMapPainter extends CustomPainter {
 
 /// Full-width white title strip (`Menu`, `Your Order`, `Payment`) matching Figma.
 class WeCafeSectionTitleBar extends StatelessWidget {
-  const WeCafeSectionTitleBar({
-    super.key,
-    required this.title,
-  });
+  const WeCafeSectionTitleBar({super.key, required this.title});
 
   final String title;
 
@@ -581,10 +577,7 @@ class WeCafeSectionTitleBar extends StatelessWidget {
 
 /// Bottom pill dock matching the soft coral-pink Figma action bars.
 class WeCafeBottomPillBar extends StatelessWidget {
-  const WeCafeBottomPillBar({
-    super.key,
-    required this.child,
-  });
+  const WeCafeBottomPillBar({super.key, required this.child});
 
   final Widget child;
 
@@ -600,9 +593,7 @@ class WeCafeBottomPillBar extends StatelessWidget {
       ),
       decoration: const BoxDecoration(
         color: AppColors.background,
-        border: Border(
-          top: BorderSide(color: AppColors.border, width: 1),
-        ),
+        border: Border(top: BorderSide(color: AppColors.border, width: 1)),
       ),
       child: child,
     );
@@ -830,9 +821,7 @@ class _PaymentOptionPill extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.white.withValues(alpha: 0.16),
           borderRadius: BorderRadius.circular(AppRadius.pill),
-          border: Border.all(
-            color: AppColors.white.withValues(alpha: 0.45),
-          ),
+          border: Border.all(color: AppColors.white.withValues(alpha: 0.45)),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,

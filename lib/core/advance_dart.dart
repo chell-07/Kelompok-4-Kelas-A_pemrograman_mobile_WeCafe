@@ -35,9 +35,11 @@ abstract interface class Repository<T, ID> {
   Future<AppResult<T?>> fetchById(ID id);
 }
 
-/// App destinations resolved from Supabase `users.role` (`admin` / `customer`).
+/// App destinations resolved from Supabase `users.role`.
 enum UserRole {
   customer('Pengunjung'),
+  cashier('Kasir Mode'),
+  kitchen('Kitchen Mode'),
   admin('Admin Mode');
 
   const UserRole(this.label);
@@ -50,6 +52,8 @@ enum UserRole {
     return switch (normalized) {
       'admin' => UserRole.admin,
       'customer' => UserRole.customer,
+      'kasir' => UserRole.cashier,
+      'kitchen' => UserRole.kitchen,
       _ => throw FormatException('Unsupported users.role: $normalized'),
     };
   }
@@ -81,10 +85,10 @@ enum OrderStatus {
   ),
   paid(
     dbValue: 'paid',
-    label: 'Selesai',
-    stageIndex: 2,
+    label: 'Dibayar',
+    stageIndex: 1,
     isPaid: true,
-    isKitchenCompleted: true,
+    isKitchenCompleted: false,
   );
 
   const OrderStatus({

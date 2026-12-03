@@ -5,6 +5,7 @@ import '../app_theme.dart';
 /// Active actor role inside the interactive UI/UX test preview.
 enum PreviewUserRole {
   customer('Pengunjung'),
+  admin('Admin Mode'),
   cashier('Cashier Mode'),
   kitchen('Kitchen Mode');
 
@@ -30,6 +31,7 @@ enum PreviewScreenTarget {
   qrEntry('QR & Masuk'),
   auth('Login Email'),
   landing('Dashboard Info'),
+  adminDashboard('Admin Dashboard'),
   menuCatalog('Menu'),
   cartSheet('Your Order'),
   payment('Payment'),
@@ -197,7 +199,8 @@ class PreviewOrderModel {
 
   final String? paidAtLabel;
 
-  String get paddedTable => tableNumber.toString().padLeft(2, '0');
+  String get paddedTable =>
+      tableNumber <= 0 ? '--' : tableNumber.toString().padLeft(2, '0');
 
   bool get allKitchenItemsDone =>
       items.isNotEmpty && items.every((item) => item.isKitchenDone);

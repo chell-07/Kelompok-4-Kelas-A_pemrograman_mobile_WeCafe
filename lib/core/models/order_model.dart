@@ -55,9 +55,10 @@ abstract class OrderModel with _$OrderModel {
       throw const FormatException('Invalid order returned by Supabase.');
     }
 
-    if (!OrderStatus.values.any((candidate) => candidate.name == status)) {
-      throw FormatException('Unknown order status: $status');
-    }
+    final parsedStatus = OrderStatus.values.firstWhere(
+      (candidate) => candidate.name == status,
+      orElse: () => throw FormatException('Unknown order status: $status'),
+    );
 
     final normalizedItems = (itemRows as List<dynamic>? ?? const [])
         .map((item) {
@@ -79,6 +80,9 @@ abstract class OrderModel with _$OrderModel {
       'table_id': tableId,
       'total_price': totalPrice.toInt(),
       'user_id': row['user_id'] ?? row['customer_id'],
+      'is_paid': row['is_paid'] ?? parsedStatus.isPaid,
+      'kitchen_completed':
+          row['kitchen_completed'] ?? parsedStatus.isKitchenCompleted,
       'order_items': normalizedItems,
     });
   }

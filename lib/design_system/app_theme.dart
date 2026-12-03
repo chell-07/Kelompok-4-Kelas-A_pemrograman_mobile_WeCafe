@@ -207,6 +207,8 @@ abstract final class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      splashFactory: InkRipple.splashFactory,
+      splashColor: const Color(0x55FFB6C1),
       scaffoldBackgroundColor: AppColors.background,
       colorScheme: const ColorScheme.light(
         primary: AppColors.rosePrimary,

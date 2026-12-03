@@ -1,14 +1,73 @@
-import 'package:flutter/material.dart';
+import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+
+import '../../core/models/cafe_table_model.dart';
 import '../app_theme.dart';
 import '../widgets/widgets.dart';
 import 'preview_models.dart';
 import 'shared_preview_widgets.dart';
 
+int? parseTableNumberFromQr(String value) {
+  final tableNumber = int.tryParse(value.trim());
+  return tableNumber != null && tableNumber > 0 ? tableNumber : null;
+}
+
+bool isQrisPaymentPayload(String value) {
+  final fields = _parseEmvTlv(value);
+  if (fields == null ||
+      fields['00'] != '01' ||
+      !const {'11', '12'}.contains(fields['01']) ||
+      fields['52'] == null ||
+      !RegExp(r'^\d{4}$').hasMatch(fields['52']!) ||
+      fields['53'] != '360' ||
+      fields['58'] != 'ID' ||
+      fields['59']?.isNotEmpty != true ||
+      fields['60']?.isNotEmpty != true ||
+      fields.keys.lastOrNull != '63' ||
+      !RegExp(r'^[0-9A-Fa-f]{4}$').hasMatch(fields['63'] ?? '')) {
+    return false;
+  }
+
+  return fields.entries
+      .where(
+        (entry) => int.parse(entry.key) >= 26 && int.parse(entry.key) <= 51,
+      )
+      .any((entry) {
+        final accountInfo = _parseEmvTlv(entry.value);
+        final gui = accountInfo?['00'];
+        return gui == 'ID.CO.QRIS.WWW';
+      });
+}
+
+Map<String, String>? _parseEmvTlv(String value) {
+  final fields = <String, String>{};
+  var offset = 0;
+
+  while (offset < value.length) {
+    if (value.length - offset < 4) return null;
+
+    final tag = value.substring(offset, offset + 2);
+    if (!RegExp(r'^\d{2}$').hasMatch(tag)) return null;
+    final lengthValue = value.substring(offset + 2, offset + 4);
+    if (!RegExp(r'^\d{2}$').hasMatch(lengthValue)) return null;
+    final length = int.parse(lengthValue);
+
+    offset += 4;
+    if (offset + length > value.length || fields.containsKey(tag)) return null;
+
+    fields[tag] = value.substring(offset, offset + length);
+    offset += length;
+  }
+
+  return fields;
+}
+
 // ============================================================================
 // 1. Splash Screen
 // ============================================================================
-class SplashPreview extends StatelessWidget {
+class SplashPreview extends StatefulWidget {
   const SplashPreview({
     super.key,
     required this.onContinue,
@@ -19,41 +78,175 @@ class SplashPreview extends StatelessWidget {
   final VoidCallback? onLongPressLogo;
 
   @override
+  State<SplashPreview> createState() => _SplashPreviewState();
+}
+
+class _SplashPreviewState extends State<SplashPreview>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _progressController;
+  bool _continued = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _progressController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3400),
+    )..addStatusListener(_handleProgressStatus);
+    _progressController.forward();
+  }
+
+  void _handleProgressStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) _continue();
+  }
+
+  void _continue() {
+    if (_continued) return;
+    _continued = true;
+    widget.onContinue();
+  }
+
+  @override
+  void dispose() {
+    _progressController
+      ..removeStatusListener(_handleProgressStatus)
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: onContinue,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Spacer(),
-              GestureDetector(
-                onLongPress: onLongPressLogo,
-                child: const WeCafeBrandMark(compact: false),
-              ),
-              const Spacer(),
-              SizedBox(
-                width: 190,
-                child: ElevatedButton(
-                  onPressed: onContinue,
-                  child: const Text('Mulai'),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              const Text(
-                'Kampus Teknik Unhas • Gowa',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-            ],
+      onTap: _continue,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFFF7F8), Color(0xFFF9DDE3), Color(0xFFFFEDEF)],
           ),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              top: 90,
+              right: -55,
+              child: _SplashGlow(color: AppColors.rosePrimary),
+            ),
+            Positioned(
+              bottom: 105,
+              left: -65,
+              child: _SplashGlow(color: AppColors.blushCardStrong),
+            ),
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(30),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                    child: Container(
+                      width: double.infinity,
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xl,
+                        vertical: AppSpacing.xxl,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Colors.white.withValues(alpha: 0.76),
+                            Colors.white.withValues(alpha: 0.42),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(30),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          width: 1.2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.rosePrimaryDark.withValues(
+                              alpha: 0.12,
+                            ),
+                            blurRadius: 32,
+                            offset: const Offset(0, 18),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          GestureDetector(
+                            onLongPress: widget.onLongPressLogo,
+                            child: const WeCafeBrandMark(compact: false),
+                          ),
+                          const SizedBox(height: AppSpacing.xl),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                            child: AnimatedBuilder(
+                              animation: _progressController,
+                              builder: (context, _) => LinearProgressIndicator(
+                                value: _progressController.value,
+                                minHeight: 7,
+                                backgroundColor: AppColors.blushSoft,
+                                valueColor: const AlwaysStoppedAnimation(
+                                  AppColors.rosePrimaryDark,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          const Text(
+                            'Menyiapkan pengalaman terbaik untuk Anda',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          const Text(
+                            'Kampus Teknik Unhas • Gowa',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SplashGlow extends StatelessWidget {
+  const _SplashGlow({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return ImageFiltered(
+      imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+      child: Container(
+        width: 190,
+        height: 190,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.25),
+          shape: BoxShape.circle,
         ),
       ),
     );
@@ -88,6 +281,7 @@ class QrEntryPreview extends StatefulWidget {
 class _QrEntryPreviewState extends State<QrEntryPreview> {
   final TextEditingController _tableController = TextEditingController();
   String? _tableError;
+  bool _isScanning = false;
 
   @override
   void dispose() {
@@ -105,8 +299,30 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
     widget.onScanTable(parsed);
   }
 
+  bool _handleTableQr(String rawValue) {
+    final tableNumber = parseTableNumberFromQr(rawValue);
+    if (tableNumber == null) {
+      setState(() {
+        _tableError =
+            'QR tidak valid. Kode harus berisi nomor meja, misalnya 23.';
+      });
+      return false;
+    }
+
+    setState(() {
+      _isScanning = false;
+      _tableError = null;
+    });
+    widget.onScanTable(tableNumber);
+    return true;
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_isScanning) {
+      return _buildScanner();
+    }
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
@@ -160,73 +376,85 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                InkWell(
-                  onTap: () => widget.onScanTable(23),
-                  borderRadius: BorderRadius.circular(AppRadius.xl),
-                  child: AspectRatio(
-                    aspectRatio: 1,
-                    child: Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: <Color>[Color(0xFF1F242D), Color(0xFF2D3442)],
+                Semantics(
+                  button: true,
+                  label: 'Buka kamera untuk memindai QR meja',
+                  child: InkWell(
+                    onTap: () {
+                      setState(() {
+                        _isScanning = true;
+                        _tableError = null;
+                      });
+                    },
+                    borderRadius: BorderRadius.circular(AppRadius.xl),
+                    child: AspectRatio(
+                      aspectRatio: 1,
+                      child: Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: <Color>[
+                              Color(0xFF1F242D),
+                              Color(0xFF2D3442),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(AppRadius.xl),
                         ),
-                        borderRadius: BorderRadius.circular(AppRadius.xl),
-                      ),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Positioned.fill(
-                            child: Padding(
-                              padding: const EdgeInsets.all(22),
-                              child: CustomPaint(
-                                painter: ViewfinderCornerPainter(),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Positioned.fill(
+                              child: Padding(
+                                padding: const EdgeInsets.all(22),
+                                child: CustomPaint(
+                                  painter: ViewfinderCornerPainter(),
+                                ),
                               ),
                             ),
-                          ),
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: AppColors.white.withValues(
-                                    alpha: 0.10,
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.white.withValues(
+                                      alpha: 0.10,
+                                    ),
+                                    shape: BoxShape.circle,
                                   ),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.qr_code_scanner_rounded,
-                                  size: 46,
-                                  color: AppColors.white,
-                                ),
-                              ),
-                              const SizedBox(height: AppSpacing.md),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 7,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.rosePrimary,
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.pill,
-                                  ),
-                                ),
-                                child: const Text(
-                                  'Ketuk kamera • Scan Meja #23',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
+                                  child: const Icon(
+                                    Icons.qr_code_scanner_rounded,
+                                    size: 46,
                                     color: AppColors.white,
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ],
+                                const SizedBox(height: AppSpacing.md),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.rosePrimary,
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.pill,
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Ketuk untuk membuka kamera',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.white,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -271,6 +499,157 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
           TextButton(
             onPressed: widget.onOpenLoginWithEmail,
             child: const Text('Login with email'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScanner() {
+    return QrCameraScannerPreview(
+      title: 'Pindai QR Meja',
+      instruction: 'Arahkan kamera ke QR meja berisi nomor meja.',
+      errorMessage: _tableError,
+      onClose: () => setState(() => _isScanning = false),
+      onScan: _handleTableQr,
+    );
+  }
+}
+
+class QrCameraScannerPreview extends StatefulWidget {
+  const QrCameraScannerPreview({
+    super.key,
+    required this.title,
+    required this.instruction,
+    required this.onScan,
+    required this.onClose,
+    this.errorMessage,
+  });
+
+  final String title;
+  final String instruction;
+  final String? errorMessage;
+  final bool Function(String) onScan;
+  final VoidCallback onClose;
+
+  @override
+  State<QrCameraScannerPreview> createState() => _QrCameraScannerPreviewState();
+}
+
+class _QrCameraScannerPreviewState extends State<QrCameraScannerPreview> {
+  bool _scanHandled = false;
+  String? _lastRejectedValue;
+
+  void _handleCapture(BarcodeCapture capture) {
+    if (_scanHandled) return;
+
+    for (final barcode in capture.barcodes) {
+      final value = barcode.rawValue;
+      if (value == null || value.isEmpty || value == _lastRejectedValue) {
+        continue;
+      }
+
+      if (widget.onScan(value)) {
+        _scanHandled = true;
+        return;
+      }
+      _lastRejectedValue = value;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: const Color(0xFF1F242D),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Kembali',
+                  onPressed: widget.onClose,
+                  color: AppColors.white,
+                  icon: const Icon(Icons.arrow_back),
+                ),
+                Expanded(
+                  child: Text(
+                    widget.title,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: AppColors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 48),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                MobileScanner(
+                  onDetect: _handleCapture,
+                  errorBuilder: (context, error) {
+                    final message = switch (error.errorCode) {
+                      MobileScannerErrorCode.permissionDenied =>
+                        'Izin kamera ditolak. Izinkan akses kamera di pengaturan '
+                            'browser atau perangkat, lalu coba lagi.',
+                      MobileScannerErrorCode.unsupported =>
+                        'Kamera tidak tersedia pada perangkat ini.',
+                      _ =>
+                        'Kamera tidak dapat dibuka. '
+                            '${error.errorDetails?.message ?? error.errorCode.message}',
+                    };
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.xl),
+                        child: Text(
+                          message,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AppColors.white),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                Center(
+                  child: SizedBox(
+                    width: 260,
+                    height: 260,
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: CustomPaint(painter: ViewfinderCornerPainter()),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.xl,
+            ),
+            child: Text(
+              widget.errorMessage ?? widget.instruction,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: widget.errorMessage == null
+                    ? AppColors.white
+                    : AppColors.cameraAlertRed,
+                fontSize: 14,
+              ),
+            ),
           ),
         ],
       ),
@@ -844,6 +1223,148 @@ class LandingDashboardPreview extends StatelessWidget {
 // ============================================================================
 // 5. Menu Catalog (`HaveTable Order Menu.png`)
 // ============================================================================
+class TableSelectionPreview extends StatelessWidget {
+  const TableSelectionPreview({
+    super.key,
+    required this.tables,
+    required this.selectedTableId,
+    required this.isOffline,
+    required this.onSelectTable,
+    required this.onBack,
+    required this.onRetryOffline,
+    this.notice,
+    this.onLongPressLogo,
+  });
+
+  final List<CafeTableModel> tables;
+  final int? selectedTableId;
+  final bool isOffline;
+  final ValueChanged<CafeTableModel> onSelectTable;
+  final VoidCallback onBack;
+  final VoidCallback onRetryOffline;
+  final String? notice;
+  final VoidCallback? onLongPressLogo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.xs,
+            AppSpacing.lg,
+            0,
+          ),
+          child: WeCafeHeader(
+            badgeMode: WeCafeHeaderBadgeMode.none,
+            onBack: onBack,
+            onLongPressLogo: onLongPressLogo,
+          ),
+        ),
+        if (isOffline)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xs,
+              AppSpacing.lg,
+              AppSpacing.xs,
+            ),
+            child: OfflineStatusBanner(onRetry: onRetryOffline),
+          ),
+        const WeCafeSectionTitleBar(title: 'Pilih Meja'),
+        if (notice != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              0,
+            ),
+            child: Text(
+              notice!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.cameraAlertRed,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        Expanded(
+          child: tables.isEmpty
+              ? EmptyErrorView.empty(
+                  title: 'Tidak ada meja tersedia',
+                  message: 'Belum ada data meja yang dapat dipilih.',
+                  icon: Icons.table_bar_rounded,
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  itemCount: tables.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppSpacing.sm),
+                  itemBuilder: (context, index) {
+                    final table = tables[index];
+                    final isAvailable =
+                        table.status == CafeTableStatus.available;
+                    final isSelected = table.id == selectedTableId;
+                    final statusColor = isAvailable
+                        ? Colors.green.shade700
+                        : AppColors.cameraAlertRed;
+                    return Material(
+                      color: AppColors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      child: InkWell(
+                        onTap: isAvailable ? () => onSelectTable(table) : null,
+                        borderRadius: BorderRadius.circular(18),
+                        child: Container(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: isSelected
+                                  ? AppColors.rosePrimary
+                                  : AppColors.border,
+                              width: isSelected ? 1.5 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.event_seat_rounded,
+                                color: statusColor,
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  'Meja ${table.tableNumber.toString().padLeft(2, '0')}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.rosePrimaryDark,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                isSelected && isAvailable
+                                    ? 'Dipilih'
+                                    : table.status.label,
+                                style: TextStyle(
+                                  color: statusColor,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
 class MenuCatalogPreview extends StatelessWidget {
   const MenuCatalogPreview({
     super.key,
@@ -1323,277 +1844,327 @@ class CartAndBillPreview extends StatelessWidget {
           ),
         const WeCafeSectionTitleBar(title: 'Your Order'),
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: items.isEmpty
-                ? EmptyErrorView.empty(
-                    title: 'Keranjang Masih Kosong',
-                    message: 'Tambahkan menu favorit Anda terlebih dahulu.',
-                    icon: Icons.shopping_cart_outlined,
-                    actionLabel: 'Lihat Menu',
-                    onAction: onBackToMenu,
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ...items.map((item) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                          child: Container(
-                            padding: const EdgeInsets.all(AppSpacing.md),
+          child: DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.68,
+            minChildSize: 0.4,
+            maxChildSize: 0.96,
+            builder: (context, scrollController) => Container(
+              decoration: BoxDecoration(
+                color: AppColors.blushSurface,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: SingleChildScrollView(
+                controller: scrollController,
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        key: const ValueKey('cart-sheet-handle'),
+                        width: 42,
+                        height: 5,
+                        margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+                        decoration: BoxDecoration(
+                          color: AppColors.blushBorderStrong,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                      ),
+                    ),
+                    if (items.isEmpty)
+                      EmptyErrorView.empty(
+                        title: 'Keranjang Masih Kosong',
+                        message: 'Tambahkan menu favorit Anda terlebih dahulu.',
+                        icon: Icons.shopping_cart_outlined,
+                        actionLabel: 'Lihat Menu',
+                        onAction: onBackToMenu,
+                      )
+                    else
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ...items.map((item) {
+                            return Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.md,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.all(AppSpacing.md),
+                                decoration: BoxDecoration(
+                                  color: AppColors.white,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Row(
+                                      children: [
+                                        WeCafePhotoBox(
+                                          imageUrl: item.menu.imageUrl,
+                                          fallbackIcon: item.menu.icon,
+                                          fallbackBg: item.menu.swatchColor,
+                                          width: 64,
+                                          height: 54,
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                          fallbackIconSize: 26,
+                                        ),
+                                        const SizedBox(width: AppSpacing.md),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                item.menu.name,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w800,
+                                                  color:
+                                                      AppColors.rosePrimaryDark,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              CurrencyText(
+                                                item.menu.price,
+                                                symbol: 'Rp. ',
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color:
+                                                      AppColors.rosePrimaryDark,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.blushBg,
+                                            borderRadius: BorderRadius.circular(
+                                              AppRadius.pill,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              InkWell(
+                                                onTap: () => onUpdateQuantity(
+                                                  item.menu,
+                                                  -1,
+                                                ),
+                                                child: const Icon(
+                                                  Icons.remove_rounded,
+                                                  size: 16,
+                                                  color:
+                                                      AppColors.rosePrimaryDark,
+                                                ),
+                                              ),
+                                              Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                    ),
+                                                child: Text(
+                                                  '${item.quantity}',
+                                                  style: const TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: AppColors
+                                                        .rosePrimaryDark,
+                                                  ),
+                                                ),
+                                              ),
+                                              InkWell(
+                                                onTap: () => onUpdateQuantity(
+                                                  item.menu,
+                                                  1,
+                                                ),
+                                                child: const Icon(
+                                                  Icons.add_rounded,
+                                                  size: 16,
+                                                  color:
+                                                      AppColors.rosePrimaryDark,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: AppSpacing.sm),
+                                    TextFormField(
+                                      key: ValueKey(
+                                        'cart-note-${item.menu.id}',
+                                      ),
+                                      initialValue: item.notes,
+                                      onChanged: (val) =>
+                                          onUpdateNotes(item.menu.id, val),
+                                      style: const TextStyle(fontSize: 12),
+                                      decoration: InputDecoration(
+                                        hintText:
+                                            'Catatan opsional (mis. Less ice)',
+                                        fillColor: AppColors.blushSurface,
+                                        prefixIcon: const Icon(
+                                          Icons.edit_note_rounded,
+                                          size: 17,
+                                          color: AppColors.rosePrimaryDark,
+                                        ),
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 8,
+                                            ),
+                                        enabledBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.md,
+                                          ),
+                                          borderSide: const BorderSide(
+                                            color: AppColors.border,
+                                          ),
+                                        ),
+                                        focusedBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.md,
+                                          ),
+                                          borderSide: const BorderSide(
+                                            color: AppColors.rosePrimaryDark,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }),
+                          const SizedBox(height: AppSpacing.xs),
+                          Container(
+                            padding: const EdgeInsets.all(AppSpacing.lg),
                             decoration: BoxDecoration(
                               color: AppColors.white,
-                              borderRadius: BorderRadius.circular(18),
+                              borderRadius: BorderRadius.circular(20),
                               border: Border.all(color: AppColors.border),
                             ),
                             child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  children: [
-                                    WeCafePhotoBox(
-                                      imageUrl: item.menu.imageUrl,
-                                      fallbackIcon: item.menu.icon,
-                                      fallbackBg: item.menu.swatchColor,
-                                      width: 64,
-                                      height: 54,
-                                      borderRadius: BorderRadius.circular(12),
-                                      fallbackIconSize: 26,
-                                    ),
-                                    const SizedBox(width: AppSpacing.md),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
+                                const Text(
+                                  'Your Bill',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.rosePrimaryDark,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.md),
+                                ...items.map((item) {
+                                  final lineTotal =
+                                      item.menu.price * item.quantity;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          flex: 4,
+                                          child: Text(
                                             item.menu.name,
-                                            maxLines: 1,
+                                            maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w800,
-                                              color: AppColors.rosePrimaryDark,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          CurrencyText(
-                                            item.menu.price,
-                                            symbol: 'Rp. ',
                                             style: const TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w600,
                                               color: AppColors.rosePrimaryDark,
                                             ),
                                           ),
-                                        ],
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.blushBg,
-                                        borderRadius: BorderRadius.circular(
-                                          AppRadius.pill,
                                         ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          InkWell(
-                                            onTap: () =>
-                                                onUpdateQuantity(item.menu, -1),
-                                            child: const Icon(
-                                              Icons.remove_rounded,
-                                              size: 16,
+                                        SizedBox(
+                                          width: 38,
+                                          child: Text(
+                                            '${item.quantity}pcs',
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
                                               color: AppColors.rosePrimaryDark,
                                             ),
                                           ),
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                            ),
-                                            child: Text(
-                                              '${item.quantity}',
-                                              style: const TextStyle(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w800,
-                                                color:
-                                                    AppColors.rosePrimaryDark,
-                                              ),
-                                            ),
-                                          ),
-                                          InkWell(
-                                            onTap: () =>
-                                                onUpdateQuantity(item.menu, 1),
-                                            child: const Icon(
-                                              Icons.add_rounded,
-                                              size: 16,
+                                        ),
+                                        Expanded(
+                                          flex: 2,
+                                          child: Text(
+                                            '*${CurrencyText.format(item.menu.price, symbol: '')}',
+                                            textAlign: TextAlign.right,
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
                                               color: AppColors.rosePrimaryDark,
                                             ),
                                           ),
-                                        ],
-                                      ),
+                                        ),
+                                        Expanded(
+                                          flex: 3,
+                                          child: CurrencyText(
+                                            lineTotal,
+                                            symbol: 'Rp. ',
+                                            textAlign: TextAlign.right,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.rosePrimaryDark,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
+                                  );
+                                }),
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 8),
+                                  child: Divider(
+                                    color: AppColors.cameraAlertRed,
+                                    thickness: 1.5,
+                                  ),
                                 ),
-                                const SizedBox(height: AppSpacing.sm),
-                                TextFormField(
-                                  key: ValueKey('cart-note-${item.menu.id}'),
-                                  initialValue: item.notes,
-                                  onChanged: (val) =>
-                                      onUpdateNotes(item.menu.id, val),
-                                  style: const TextStyle(fontSize: 12),
-                                  decoration: InputDecoration(
-                                    hintText:
-                                        'Catatan opsional (mis. Less ice)',
-                                    fillColor: AppColors.blushSurface,
-                                    prefixIcon: const Icon(
-                                      Icons.edit_note_rounded,
-                                      size: 17,
-                                      color: AppColors.rosePrimaryDark,
-                                    ),
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 8,
-                                    ),
-                                    enabledBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.md,
-                                      ),
-                                      borderSide: const BorderSide(
-                                        color: AppColors.border,
-                                      ),
-                                    ),
-                                    focusedBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.md,
-                                      ),
-                                      borderSide: const BorderSide(
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text(
+                                      'TOTAL',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w900,
                                         color: AppColors.rosePrimaryDark,
                                       ),
                                     ),
-                                  ),
+                                    CurrencyText(
+                                      totalPrice,
+                                      symbol: 'Rp.',
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w900,
+                                        color: AppColors.rosePrimaryDark,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
                           ),
-                        );
-                      }),
-                      const SizedBox(height: AppSpacing.xs),
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        decoration: BoxDecoration(
-                          color: AppColors.white,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Your Bill',
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.rosePrimaryDark,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            ...items.map((item) {
-                              final lineTotal = item.menu.price * item.quantity;
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      flex: 4,
-                                      child: Text(
-                                        item.menu.name,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.rosePrimaryDark,
-                                        ),
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      width: 38,
-                                      child: Text(
-                                        '${item.quantity}pcs',
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontSize: 11.5,
-                                          color: AppColors.rosePrimaryDark,
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      flex: 2,
-                                      child: Text(
-                                        '*${CurrencyText.format(item.menu.price, symbol: '')}',
-                                        textAlign: TextAlign.right,
-                                        style: const TextStyle(
-                                          fontSize: 11.5,
-                                          color: AppColors.rosePrimaryDark,
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      flex: 3,
-                                      child: CurrencyText(
-                                        lineTotal,
-                                        symbol: 'Rp. ',
-                                        textAlign: TextAlign.right,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.rosePrimaryDark,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }),
-                            const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 8),
-                              child: Divider(
-                                color: AppColors.cameraAlertRed,
-                                thickness: 1.5,
-                              ),
-                            ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text(
-                                  'TOTAL',
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w900,
-                                    color: AppColors.rosePrimaryDark,
-                                  ),
-                                ),
-                                CurrencyText(
-                                  totalPrice,
-                                  symbol: 'Rp.',
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w900,
-                                    color: AppColors.rosePrimaryDark,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
         if (items.isNotEmpty)
@@ -1611,7 +2182,7 @@ class CartAndBillPreview extends StatelessWidget {
 // ============================================================================
 // 7. Payment (`HaveTable Bills and Pay.png` #3)
 // ============================================================================
-class PaymentPreview extends StatelessWidget {
+class PaymentPreview extends StatefulWidget {
   const PaymentPreview({
     super.key,
     required this.tableNumber,
@@ -1619,6 +2190,7 @@ class PaymentPreview extends StatelessWidget {
     required this.totalPrice,
     required this.itemCount,
     required this.isOffline,
+    required this.isSubmitting,
     required this.onTapTableBadge,
     required this.onBackToCart,
     required this.onSwitchMethod,
@@ -1632,6 +2204,7 @@ class PaymentPreview extends StatelessWidget {
   final int totalPrice;
   final int itemCount;
   final bool isOffline;
+  final bool isSubmitting;
   final VoidCallback onTapTableBadge;
   final VoidCallback onBackToCart;
   final ValueChanged<String> onSwitchMethod;
@@ -1640,7 +2213,60 @@ class PaymentPreview extends StatelessWidget {
   final VoidCallback? onLongPressLogo;
 
   @override
+  State<PaymentPreview> createState() => _PaymentPreviewState();
+}
+
+class _PaymentPreviewState extends State<PaymentPreview> {
+  bool _isScanningQris = false;
+  String? _qrisScanError;
+
+  void _startQrisScan() {
+    setState(() {
+      _isScanningQris = true;
+      _qrisScanError = null;
+    });
+  }
+
+  bool _handleQrisPayload(String value) {
+    if (!isQrisPaymentPayload(value)) {
+      setState(() {
+        _qrisScanError = 'QR tidak valid. Pindai kode QRIS pembayaran.';
+      });
+      return false;
+    }
+
+    setState(() {
+      _isScanningQris = false;
+      _qrisScanError = null;
+    });
+    widget.onConfirmPayment();
+    return true;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_isScanningQris) {
+      return QrCameraScannerPreview(
+        title: 'Pindai QRIS Pembayaran',
+        instruction: 'Pesanan dikirim ke kasir dan pembayaran tetap menunggu verifikasi.',
+        errorMessage: _qrisScanError,
+        onClose: () => setState(() => _isScanningQris = false),
+        onScan: _handleQrisPayload,
+      );
+    }
+
+    final tableNumber = widget.tableNumber;
+    final paymentMethod = widget.paymentMethod;
+    final totalPrice = widget.totalPrice;
+    final itemCount = widget.itemCount;
+    final isOffline = widget.isOffline;
+    final isSubmitting = widget.isSubmitting;
+    final onTapTableBadge = widget.onTapTableBadge;
+    final onBackToCart = widget.onBackToCart;
+    final onSwitchMethod = widget.onSwitchMethod;
+    final onConfirmPayment = widget.onConfirmPayment;
+    final onRetryOffline = widget.onRetryOffline;
+    final onLongPressLogo = widget.onLongPressLogo;
     final isQris = paymentMethod.toLowerCase() == 'qris';
 
     return Column(
@@ -1712,7 +2338,7 @@ class PaymentPreview extends StatelessWidget {
                   ),
                   child: isQris
                       ? InkWell(
-                          onTap: onConfirmPayment,
+                          onTap: _startQrisScan,
                           borderRadius: BorderRadius.circular(18),
                           child: AspectRatio(
                             aspectRatio: 1,
@@ -1769,7 +2395,7 @@ class PaymentPreview extends StatelessWidget {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        'Ketuk layar atau tombol di bawah untuk kirim ke kasir',
+                                        'Pindai QRIS. Pembayaran akan menunggu verifikasi kasir.',
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           fontSize: 11.5,
@@ -1853,9 +2479,23 @@ class PaymentPreview extends StatelessWidget {
         ),
         WeCafeBottomPillBar(
           child: ElevatedButton.icon(
-            onPressed: onConfirmPayment,
-            icon: const Icon(Icons.check_circle_outline_rounded, size: 19),
-            label: Text('Kirim Pesanan ($paymentMethod)'),
+            onPressed: isSubmitting
+                ? null
+                : isQris
+                ? _startQrisScan
+                : onConfirmPayment,
+            icon: isSubmitting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.check_circle_outline_rounded, size: 19),
+            label: Text(
+              isSubmitting
+                  ? 'Mengirim pesanan...'
+                  : 'Kirim Pesanan ($paymentMethod)',
+            ),
           ),
         ),
       ],
@@ -1921,7 +2561,7 @@ class CustomerOrderStatusPreview extends StatelessWidget {
   final VoidCallback? onLongPressLogo;
 
   int get _stageIndex {
-    if (order.kitchenCompleted || order.status.toLowerCase() == 'paid') {
+    if (order.kitchenCompleted) {
       return 2;
     }
     if (order.isPaid || order.status.toLowerCase() == 'preparing') {
@@ -1953,7 +2593,7 @@ class CustomerOrderStatusPreview extends StatelessWidget {
               children: [
                 WeCafeHeader(
                   badgeMode: WeCafeHeaderBadgeMode.table,
-                  tableNumber: order.tableNumber,
+                  tableNumber: order.tableNumber > 0 ? order.tableNumber : null,
                   onTapBadge: onTapTableBadge,
                   onLongPressLogo: onLongPressLogo,
                   trailingActions: [
@@ -2124,8 +2764,7 @@ class CustomerOrderStatusPreview extends StatelessWidget {
                           ),
                         ],
                       ),
-                      if (order.status.toLowerCase() == 'paid' ||
-                          order.kitchenCompleted) ...[
+                      if (order.kitchenCompleted) ...[
                         const SizedBox(height: AppSpacing.md),
                         Container(
                           padding: const EdgeInsets.all(AppSpacing.md),
@@ -2196,118 +2835,168 @@ class CustomerOrderHistoryPreview extends StatelessWidget {
     super.key,
     required this.tableNumber,
     required this.orders,
+    required this.isLoading,
+    required this.errorMessage,
     required this.isOffline,
     required this.onTapTableBadge,
     required this.onBack,
     required this.onSelectOrder,
+    required this.onRefresh,
     required this.onRetryOffline,
     this.onLongPressLogo,
   });
 
   final int? tableNumber;
   final List<PreviewOrderModel> orders;
+  final bool isLoading;
+  final String? errorMessage;
   final bool isOffline;
   final VoidCallback onTapTableBadge;
   final VoidCallback onBack;
   final ValueChanged<String> onSelectOrder;
+  final Future<void> Function() onRefresh;
   final VoidCallback onRetryOffline;
   final VoidCallback? onLongPressLogo;
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.xs,
-        AppSpacing.lg,
-        AppSpacing.xl,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          WeCafeHeader(
-            badgeMode: WeCafeHeaderBadgeMode.table,
-            tableNumber: tableNumber,
-            onTapBadge: onTapTableBadge,
-            onBack: onBack,
-            onLongPressLogo: onLongPressLogo,
-          ),
-          if (isOffline) ...[
-            const SizedBox(height: AppSpacing.sm),
-            OfflineStatusBanner(onRetry: onRetryOffline),
-          ],
-          const SizedBox(height: AppSpacing.xs),
-          const Text(
-            'Order History',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 21,
-              fontWeight: FontWeight.w900,
-              color: AppColors.rosePrimaryDark,
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.xs,
+          AppSpacing.lg,
+          AppSpacing.xl,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            WeCafeHeader(
+              badgeMode: WeCafeHeaderBadgeMode.table,
+              tableNumber: tableNumber,
+              onTapBadge: onTapTableBadge,
+              onBack: onBack,
+              onLongPressLogo: onLongPressLogo,
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          ...orders.map((order) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.md),
-              child: InkWell(
-                onTap: () => onSelectOrder(order.id),
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  decoration: BoxDecoration(
-                    color: AppColors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.border),
+            if (isOffline) ...[
+              const SizedBox(height: AppSpacing.sm),
+              OfflineStatusBanner(onRetry: onRetryOffline),
+            ],
+            const SizedBox(height: AppSpacing.xs),
+            Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Order History',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.rosePrimaryDark,
+                    ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Meja #${order.paddedTable}',
-                            style: const TextStyle(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.rosePrimaryDark,
-                            ),
-                          ),
-                          StatusBadge(status: order.status, compact: true),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${order.createdAtLabel} • ${order.paymentMethod}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const Divider(height: AppSpacing.lg),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            '${order.items.length} menu',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                          CurrencyText(
-                            order.totalPrice,
-                            symbol: 'Rp. ',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.rosePrimaryDark,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                  IconButton(
+                    tooltip: 'Muat ulang riwayat',
+                    onPressed: onRefresh,
+                    icon: const Icon(Icons.refresh_rounded),
                   ),
-                ),
+                ],
               ),
-            );
-          }),
-        ],
+            ),
+            if (errorMessage != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                errorMessage!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.cameraAlertRed),
+              ),
+            ],
+            if (isLoading && orders.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(AppSpacing.xl),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (orders.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Text(
+                  errorMessage == null
+                      ? 'Belum ada riwayat pesanan untuk akun ini.'
+                      : 'Riwayat pesanan belum dapat ditampilkan.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.textSecondary),
+                ),
+              )
+            else ...[
+              if (isLoading) const LinearProgressIndicator(minHeight: 2),
+              const SizedBox(height: AppSpacing.md),
+              ...orders.map((order) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                  child: InkWell(
+                    onTap: () => onSelectOrder(order.id),
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      decoration: BoxDecoration(
+                        color: AppColors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                order.tableNumber > 0
+                                    ? 'Meja #${order.paddedTable}'
+                                    : 'Meja belum ditentukan',
+                                style: const TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.rosePrimaryDark,
+                                ),
+                              ),
+                              StatusBadge(status: order.status, compact: true),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${order.createdAtLabel} • ${order.paymentMethod}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const Divider(height: AppSpacing.lg),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '${order.items.length} menu',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              CurrencyText(
+                                order.totalPrice,
+                                symbol: 'Rp. ',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.rosePrimaryDark,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ],
+        ),
       ),
     );
   }

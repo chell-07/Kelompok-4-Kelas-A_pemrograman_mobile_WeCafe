@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../app_theme.dart';
 import '../widgets/widgets.dart';
 import 'preview_models.dart';
 import 'shared_preview_widgets.dart';
+
+int? parseTableNumberFromQr(String value) {
+  final tableNumber = int.tryParse(value.trim());
+  return tableNumber != null && tableNumber > 0 ? tableNumber : null;
+}
 
 // ============================================================================
 // 1. Splash Screen
@@ -88,6 +94,9 @@ class QrEntryPreview extends StatefulWidget {
 class _QrEntryPreviewState extends State<QrEntryPreview> {
   final TextEditingController _tableController = TextEditingController();
   String? _tableError;
+  bool _isScanning = false;
+  bool _scanHandled = false;
+  bool _invalidQrDetected = false;
 
   @override
   void dispose() {
@@ -105,8 +114,38 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
     widget.onScanTable(parsed);
   }
 
+  void _handleQrCapture(BarcodeCapture capture) {
+    if (_scanHandled) return;
+
+    for (final barcode in capture.barcodes) {
+      final rawValue = barcode.rawValue;
+      if (rawValue == null || rawValue.isEmpty) continue;
+
+      final tableNumber = parseTableNumberFromQr(rawValue);
+      if (tableNumber == null) {
+        if (!_invalidQrDetected) {
+          setState(() {
+            _invalidQrDetected = true;
+            _tableError =
+                'QR tidak valid. Kode harus berisi nomor meja, misalnya 23.';
+          });
+        }
+        continue;
+      }
+
+      _scanHandled = true;
+      setState(() => _isScanning = false);
+      widget.onScanTable(tableNumber);
+      return;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (_isScanning) {
+      return _buildScanner();
+    }
+
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.lg,
@@ -160,73 +199,87 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                InkWell(
-                  onTap: () => widget.onScanTable(23),
-                  borderRadius: BorderRadius.circular(AppRadius.xl),
-                  child: AspectRatio(
-                    aspectRatio: 1,
-                    child: Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: <Color>[Color(0xFF1F242D), Color(0xFF2D3442)],
+                Semantics(
+                  button: true,
+                  label: 'Buka kamera untuk memindai QR meja',
+                  child: InkWell(
+                    onTap: () {
+                      setState(() {
+                        _isScanning = true;
+                        _scanHandled = false;
+                        _invalidQrDetected = false;
+                        _tableError = null;
+                      });
+                    },
+                    borderRadius: BorderRadius.circular(AppRadius.xl),
+                    child: AspectRatio(
+                      aspectRatio: 1,
+                      child: Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: <Color>[
+                              Color(0xFF1F242D),
+                              Color(0xFF2D3442),
+                            ],
+                          ),
+                          borderRadius: BorderRadius.circular(AppRadius.xl),
                         ),
-                        borderRadius: BorderRadius.circular(AppRadius.xl),
-                      ),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Positioned.fill(
-                            child: Padding(
-                              padding: const EdgeInsets.all(22),
-                              child: CustomPaint(
-                                painter: ViewfinderCornerPainter(),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Positioned.fill(
+                              child: Padding(
+                                padding: const EdgeInsets.all(22),
+                                child: CustomPaint(
+                                  painter: ViewfinderCornerPainter(),
+                                ),
                               ),
                             ),
-                          ),
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(14),
-                                decoration: BoxDecoration(
-                                  color: AppColors.white.withValues(
-                                    alpha: 0.10,
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(14),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.white.withValues(
+                                      alpha: 0.10,
+                                    ),
+                                    shape: BoxShape.circle,
                                   ),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: const Icon(
-                                  Icons.qr_code_scanner_rounded,
-                                  size: 46,
-                                  color: AppColors.white,
-                                ),
-                              ),
-                              const SizedBox(height: AppSpacing.md),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 7,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: AppColors.rosePrimary,
-                                  borderRadius: BorderRadius.circular(
-                                    AppRadius.pill,
-                                  ),
-                                ),
-                                child: const Text(
-                                  'Ketuk kamera • Scan Meja #23',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
+                                  child: const Icon(
+                                    Icons.qr_code_scanner_rounded,
+                                    size: 46,
                                     color: AppColors.white,
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ],
+                                const SizedBox(height: AppSpacing.md),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.rosePrimary,
+                                    borderRadius: BorderRadius.circular(
+                                      AppRadius.pill,
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'Ketuk untuk membuka kamera',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.white,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -271,6 +324,105 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
           TextButton(
             onPressed: widget.onOpenLoginWithEmail,
             child: const Text('Login with email'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScanner() {
+    return ColoredBox(
+      color: const Color(0xFF1F242D),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: 'Kembali',
+                  onPressed: () => setState(() => _isScanning = false),
+                  color: AppColors.white,
+                  icon: const Icon(Icons.arrow_back),
+                ),
+                const Expanded(
+                  child: Text(
+                    'Pindai QR Meja',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 48),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                MobileScanner(
+                  onDetect: _handleQrCapture,
+                  errorBuilder: (context, error) {
+                    final message = switch (error.errorCode) {
+                      MobileScannerErrorCode.permissionDenied =>
+                        'Izin kamera ditolak. Izinkan akses kamera di pengaturan '
+                            'browser atau perangkat, lalu coba lagi.',
+                      MobileScannerErrorCode.unsupported =>
+                        'Kamera tidak tersedia pada perangkat ini.',
+                      _ =>
+                        'Kamera tidak dapat dibuka. '
+                            '${error.errorDetails?.message ?? error.errorCode.message}',
+                    };
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(AppSpacing.xl),
+                        child: Text(
+                          message,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: AppColors.white),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                Center(
+                  child: SizedBox(
+                    width: 260,
+                    height: 260,
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: CustomPaint(painter: ViewfinderCornerPainter()),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.xl,
+            ),
+            child: Text(
+              _tableError ??
+                  'Arahkan kamera ke QR meja. Kode harus berisi nomor meja.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: _tableError == null
+                    ? AppColors.white
+                    : AppColors.cameraAlertRed,
+                fontSize: 14,
+              ),
+            ),
           ),
         ],
       ),

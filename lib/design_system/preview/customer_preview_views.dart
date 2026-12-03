@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
+import '../../core/models/cafe_table_model.dart';
 import '../app_theme.dart';
 import '../widgets/widgets.dart';
 import 'preview_models.dart';
@@ -9,6 +10,56 @@ import 'shared_preview_widgets.dart';
 int? parseTableNumberFromQr(String value) {
   final tableNumber = int.tryParse(value.trim());
   return tableNumber != null && tableNumber > 0 ? tableNumber : null;
+}
+
+bool isQrisPaymentPayload(String value) {
+  final fields = _parseEmvTlv(value);
+  if (fields == null ||
+      fields['00'] != '01' ||
+      !const {'11', '12'}.contains(fields['01']) ||
+      fields['52'] == null ||
+      !RegExp(r'^\d{4}$').hasMatch(fields['52']!) ||
+      fields['53'] != '360' ||
+      fields['58'] != 'ID' ||
+      fields['59']?.isNotEmpty != true ||
+      fields['60']?.isNotEmpty != true ||
+      fields.keys.lastOrNull != '63' ||
+      !RegExp(r'^[0-9A-Fa-f]{4}$').hasMatch(fields['63'] ?? '')) {
+    return false;
+  }
+
+  return fields.entries
+      .where(
+        (entry) => int.parse(entry.key) >= 26 && int.parse(entry.key) <= 51,
+      )
+      .any((entry) {
+        final accountInfo = _parseEmvTlv(entry.value);
+        final gui = accountInfo?['00'];
+        return gui == 'ID.CO.QRIS.WWW';
+      });
+}
+
+Map<String, String>? _parseEmvTlv(String value) {
+  final fields = <String, String>{};
+  var offset = 0;
+
+  while (offset < value.length) {
+    if (value.length - offset < 4) return null;
+
+    final tag = value.substring(offset, offset + 2);
+    if (!RegExp(r'^\d{2}$').hasMatch(tag)) return null;
+    final lengthValue = value.substring(offset + 2, offset + 4);
+    if (!RegExp(r'^\d{2}$').hasMatch(lengthValue)) return null;
+    final length = int.parse(lengthValue);
+
+    offset += 4;
+    if (offset + length > value.length || fields.containsKey(tag)) return null;
+
+    fields[tag] = value.substring(offset, offset + length);
+    offset += length;
+  }
+
+  return fields;
 }
 
 // ============================================================================
@@ -95,8 +146,6 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
   final TextEditingController _tableController = TextEditingController();
   String? _tableError;
   bool _isScanning = false;
-  bool _scanHandled = false;
-  bool _invalidQrDetected = false;
 
   @override
   void dispose() {
@@ -114,30 +163,22 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
     widget.onScanTable(parsed);
   }
 
-  void _handleQrCapture(BarcodeCapture capture) {
-    if (_scanHandled) return;
-
-    for (final barcode in capture.barcodes) {
-      final rawValue = barcode.rawValue;
-      if (rawValue == null || rawValue.isEmpty) continue;
-
-      final tableNumber = parseTableNumberFromQr(rawValue);
-      if (tableNumber == null) {
-        if (!_invalidQrDetected) {
-          setState(() {
-            _invalidQrDetected = true;
-            _tableError =
-                'QR tidak valid. Kode harus berisi nomor meja, misalnya 23.';
-          });
-        }
-        continue;
-      }
-
-      _scanHandled = true;
-      setState(() => _isScanning = false);
-      widget.onScanTable(tableNumber);
-      return;
+  bool _handleTableQr(String rawValue) {
+    final tableNumber = parseTableNumberFromQr(rawValue);
+    if (tableNumber == null) {
+      setState(() {
+        _tableError =
+            'QR tidak valid. Kode harus berisi nomor meja, misalnya 23.';
+      });
+      return false;
     }
+
+    setState(() {
+      _isScanning = false;
+      _tableError = null;
+    });
+    widget.onScanTable(tableNumber);
+    return true;
   }
 
   @override
@@ -206,8 +247,6 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
                     onTap: () {
                       setState(() {
                         _isScanning = true;
-                        _scanHandled = false;
-                        _invalidQrDetected = false;
                         _tableError = null;
                       });
                     },
@@ -331,6 +370,59 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
   }
 
   Widget _buildScanner() {
+    return QrCameraScannerPreview(
+      title: 'Pindai QR Meja',
+      instruction: 'Arahkan kamera ke QR meja berisi nomor meja.',
+      errorMessage: _tableError,
+      onClose: () => setState(() => _isScanning = false),
+      onScan: _handleTableQr,
+    );
+  }
+}
+
+class QrCameraScannerPreview extends StatefulWidget {
+  const QrCameraScannerPreview({
+    super.key,
+    required this.title,
+    required this.instruction,
+    required this.onScan,
+    required this.onClose,
+    this.errorMessage,
+  });
+
+  final String title;
+  final String instruction;
+  final String? errorMessage;
+  final bool Function(String) onScan;
+  final VoidCallback onClose;
+
+  @override
+  State<QrCameraScannerPreview> createState() => _QrCameraScannerPreviewState();
+}
+
+class _QrCameraScannerPreviewState extends State<QrCameraScannerPreview> {
+  bool _scanHandled = false;
+  String? _lastRejectedValue;
+
+  void _handleCapture(BarcodeCapture capture) {
+    if (_scanHandled) return;
+
+    for (final barcode in capture.barcodes) {
+      final value = barcode.rawValue;
+      if (value == null || value.isEmpty || value == _lastRejectedValue) {
+        continue;
+      }
+
+      if (widget.onScan(value)) {
+        _scanHandled = true;
+        return;
+      }
+      _lastRejectedValue = value;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return ColoredBox(
       color: const Color(0xFF1F242D),
       child: Column(
@@ -344,15 +436,15 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
               children: [
                 IconButton(
                   tooltip: 'Kembali',
-                  onPressed: () => setState(() => _isScanning = false),
+                  onPressed: widget.onClose,
                   color: AppColors.white,
                   icon: const Icon(Icons.arrow_back),
                 ),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Pindai QR Meja',
+                    widget.title,
                     textAlign: TextAlign.center,
-                    style: TextStyle(
+                    style: const TextStyle(
                       color: AppColors.white,
                       fontSize: 18,
                       fontWeight: FontWeight.w700,
@@ -368,7 +460,7 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
               fit: StackFit.expand,
               children: [
                 MobileScanner(
-                  onDetect: _handleQrCapture,
+                  onDetect: _handleCapture,
                   errorBuilder: (context, error) {
                     final message = switch (error.errorCode) {
                       MobileScannerErrorCode.permissionDenied =>
@@ -413,11 +505,10 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
               AppSpacing.xl,
             ),
             child: Text(
-              _tableError ??
-                  'Arahkan kamera ke QR meja. Kode harus berisi nomor meja.',
+              widget.errorMessage ?? widget.instruction,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: _tableError == null
+                color: widget.errorMessage == null
                     ? AppColors.white
                     : AppColors.cameraAlertRed,
                 fontSize: 14,
@@ -996,6 +1087,148 @@ class LandingDashboardPreview extends StatelessWidget {
 // ============================================================================
 // 5. Menu Catalog (`HaveTable Order Menu.png`)
 // ============================================================================
+class TableSelectionPreview extends StatelessWidget {
+  const TableSelectionPreview({
+    super.key,
+    required this.tables,
+    required this.selectedTableId,
+    required this.isOffline,
+    required this.onSelectTable,
+    required this.onBack,
+    required this.onRetryOffline,
+    this.notice,
+    this.onLongPressLogo,
+  });
+
+  final List<CafeTableModel> tables;
+  final int? selectedTableId;
+  final bool isOffline;
+  final ValueChanged<CafeTableModel> onSelectTable;
+  final VoidCallback onBack;
+  final VoidCallback onRetryOffline;
+  final String? notice;
+  final VoidCallback? onLongPressLogo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            AppSpacing.xs,
+            AppSpacing.lg,
+            0,
+          ),
+          child: WeCafeHeader(
+            badgeMode: WeCafeHeaderBadgeMode.none,
+            onBack: onBack,
+            onLongPressLogo: onLongPressLogo,
+          ),
+        ),
+        if (isOffline)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.xs,
+              AppSpacing.lg,
+              AppSpacing.xs,
+            ),
+            child: OfflineStatusBanner(onRetry: onRetryOffline),
+          ),
+        const WeCafeSectionTitleBar(title: 'Pilih Meja'),
+        if (notice != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.lg,
+              0,
+            ),
+            child: Text(
+              notice!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: AppColors.cameraAlertRed,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        Expanded(
+          child: tables.isEmpty
+              ? EmptyErrorView.empty(
+                  title: 'Tidak ada meja tersedia',
+                  message: 'Belum ada data meja yang dapat dipilih.',
+                  icon: Icons.table_bar_rounded,
+                )
+              : ListView.separated(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  itemCount: tables.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppSpacing.sm),
+                  itemBuilder: (context, index) {
+                    final table = tables[index];
+                    final isAvailable =
+                        table.status == CafeTableStatus.available;
+                    final isSelected = table.id == selectedTableId;
+                    final statusColor = isAvailable
+                        ? Colors.green.shade700
+                        : AppColors.cameraAlertRed;
+                    return Material(
+                      color: AppColors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      child: InkWell(
+                        onTap: isAvailable ? () => onSelectTable(table) : null,
+                        borderRadius: BorderRadius.circular(18),
+                        child: Container(
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: isSelected
+                                  ? AppColors.rosePrimary
+                                  : AppColors.border,
+                              width: isSelected ? 1.5 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.event_seat_rounded,
+                                color: statusColor,
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  'Meja ${table.tableNumber.toString().padLeft(2, '0')}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.rosePrimaryDark,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                isSelected && isAvailable
+                                    ? 'Dipilih'
+                                    : table.status.label,
+                                style: TextStyle(
+                                  color: statusColor,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+}
+
 class MenuCatalogPreview extends StatelessWidget {
   const MenuCatalogPreview({
     super.key,
@@ -1763,7 +1996,7 @@ class CartAndBillPreview extends StatelessWidget {
 // ============================================================================
 // 7. Payment (`HaveTable Bills and Pay.png` #3)
 // ============================================================================
-class PaymentPreview extends StatelessWidget {
+class PaymentPreview extends StatefulWidget {
   const PaymentPreview({
     super.key,
     required this.tableNumber,
@@ -1771,6 +2004,7 @@ class PaymentPreview extends StatelessWidget {
     required this.totalPrice,
     required this.itemCount,
     required this.isOffline,
+    required this.isSubmitting,
     required this.onTapTableBadge,
     required this.onBackToCart,
     required this.onSwitchMethod,
@@ -1784,6 +2018,7 @@ class PaymentPreview extends StatelessWidget {
   final int totalPrice;
   final int itemCount;
   final bool isOffline;
+  final bool isSubmitting;
   final VoidCallback onTapTableBadge;
   final VoidCallback onBackToCart;
   final ValueChanged<String> onSwitchMethod;
@@ -1792,7 +2027,60 @@ class PaymentPreview extends StatelessWidget {
   final VoidCallback? onLongPressLogo;
 
   @override
+  State<PaymentPreview> createState() => _PaymentPreviewState();
+}
+
+class _PaymentPreviewState extends State<PaymentPreview> {
+  bool _isScanningQris = false;
+  String? _qrisScanError;
+
+  void _startQrisScan() {
+    setState(() {
+      _isScanningQris = true;
+      _qrisScanError = null;
+    });
+  }
+
+  bool _handleQrisPayload(String value) {
+    if (!isQrisPaymentPayload(value)) {
+      setState(() {
+        _qrisScanError = 'QR tidak valid. Pindai kode QRIS pembayaran.';
+      });
+      return false;
+    }
+
+    setState(() {
+      _isScanningQris = false;
+      _qrisScanError = null;
+    });
+    widget.onConfirmPayment();
+    return true;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_isScanningQris) {
+      return QrCameraScannerPreview(
+        title: 'Pindai QRIS Pembayaran',
+        instruction: 'Pesanan dikirim ke kasir dan pembayaran tetap menunggu verifikasi.',
+        errorMessage: _qrisScanError,
+        onClose: () => setState(() => _isScanningQris = false),
+        onScan: _handleQrisPayload,
+      );
+    }
+
+    final tableNumber = widget.tableNumber;
+    final paymentMethod = widget.paymentMethod;
+    final totalPrice = widget.totalPrice;
+    final itemCount = widget.itemCount;
+    final isOffline = widget.isOffline;
+    final isSubmitting = widget.isSubmitting;
+    final onTapTableBadge = widget.onTapTableBadge;
+    final onBackToCart = widget.onBackToCart;
+    final onSwitchMethod = widget.onSwitchMethod;
+    final onConfirmPayment = widget.onConfirmPayment;
+    final onRetryOffline = widget.onRetryOffline;
+    final onLongPressLogo = widget.onLongPressLogo;
     final isQris = paymentMethod.toLowerCase() == 'qris';
 
     return Column(
@@ -1864,7 +2152,7 @@ class PaymentPreview extends StatelessWidget {
                   ),
                   child: isQris
                       ? InkWell(
-                          onTap: onConfirmPayment,
+                          onTap: _startQrisScan,
                           borderRadius: BorderRadius.circular(18),
                           child: AspectRatio(
                             aspectRatio: 1,
@@ -1921,7 +2209,7 @@ class PaymentPreview extends StatelessWidget {
                                       ),
                                       const SizedBox(height: 4),
                                       Text(
-                                        'Ketuk layar atau tombol di bawah untuk kirim ke kasir',
+                                        'Pindai QRIS. Pembayaran akan menunggu verifikasi kasir.',
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           fontSize: 11.5,
@@ -2005,9 +2293,23 @@ class PaymentPreview extends StatelessWidget {
         ),
         WeCafeBottomPillBar(
           child: ElevatedButton.icon(
-            onPressed: onConfirmPayment,
-            icon: const Icon(Icons.check_circle_outline_rounded, size: 19),
-            label: Text('Kirim Pesanan ($paymentMethod)'),
+            onPressed: isSubmitting
+                ? null
+                : isQris
+                ? _startQrisScan
+                : onConfirmPayment,
+            icon: isSubmitting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.check_circle_outline_rounded, size: 19),
+            label: Text(
+              isSubmitting
+                  ? 'Mengirim pesanan...'
+                  : 'Kirim Pesanan ($paymentMethod)',
+            ),
           ),
         ),
       ],
@@ -2073,7 +2375,7 @@ class CustomerOrderStatusPreview extends StatelessWidget {
   final VoidCallback? onLongPressLogo;
 
   int get _stageIndex {
-    if (order.kitchenCompleted || order.status.toLowerCase() == 'paid') {
+    if (order.kitchenCompleted) {
       return 2;
     }
     if (order.isPaid || order.status.toLowerCase() == 'preparing') {
@@ -2105,7 +2407,7 @@ class CustomerOrderStatusPreview extends StatelessWidget {
               children: [
                 WeCafeHeader(
                   badgeMode: WeCafeHeaderBadgeMode.table,
-                  tableNumber: order.tableNumber,
+                  tableNumber: order.tableNumber > 0 ? order.tableNumber : null,
                   onTapBadge: onTapTableBadge,
                   onLongPressLogo: onLongPressLogo,
                   trailingActions: [
@@ -2276,8 +2578,7 @@ class CustomerOrderStatusPreview extends StatelessWidget {
                           ),
                         ],
                       ),
-                      if (order.status.toLowerCase() == 'paid' ||
-                          order.kitchenCompleted) ...[
+                      if (order.kitchenCompleted) ...[
                         const SizedBox(height: AppSpacing.md),
                         Container(
                           padding: const EdgeInsets.all(AppSpacing.md),
@@ -2348,118 +2649,168 @@ class CustomerOrderHistoryPreview extends StatelessWidget {
     super.key,
     required this.tableNumber,
     required this.orders,
+    required this.isLoading,
+    required this.errorMessage,
     required this.isOffline,
     required this.onTapTableBadge,
     required this.onBack,
     required this.onSelectOrder,
+    required this.onRefresh,
     required this.onRetryOffline,
     this.onLongPressLogo,
   });
 
   final int? tableNumber;
   final List<PreviewOrderModel> orders;
+  final bool isLoading;
+  final String? errorMessage;
   final bool isOffline;
   final VoidCallback onTapTableBadge;
   final VoidCallback onBack;
   final ValueChanged<String> onSelectOrder;
+  final Future<void> Function() onRefresh;
   final VoidCallback onRetryOffline;
   final VoidCallback? onLongPressLogo;
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.lg,
-        AppSpacing.xs,
-        AppSpacing.lg,
-        AppSpacing.xl,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          WeCafeHeader(
-            badgeMode: WeCafeHeaderBadgeMode.table,
-            tableNumber: tableNumber,
-            onTapBadge: onTapTableBadge,
-            onBack: onBack,
-            onLongPressLogo: onLongPressLogo,
-          ),
-          if (isOffline) ...[
-            const SizedBox(height: AppSpacing.sm),
-            OfflineStatusBanner(onRetry: onRetryOffline),
-          ],
-          const SizedBox(height: AppSpacing.xs),
-          const Text(
-            'Order History',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 21,
-              fontWeight: FontWeight.w900,
-              color: AppColors.rosePrimaryDark,
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg,
+          AppSpacing.xs,
+          AppSpacing.lg,
+          AppSpacing.xl,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            WeCafeHeader(
+              badgeMode: WeCafeHeaderBadgeMode.table,
+              tableNumber: tableNumber,
+              onTapBadge: onTapTableBadge,
+              onBack: onBack,
+              onLongPressLogo: onLongPressLogo,
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          ...orders.map((order) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.md),
-              child: InkWell(
-                onTap: () => onSelectOrder(order.id),
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  padding: const EdgeInsets.all(AppSpacing.lg),
-                  decoration: BoxDecoration(
-                    color: AppColors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: AppColors.border),
+            if (isOffline) ...[
+              const SizedBox(height: AppSpacing.sm),
+              OfflineStatusBanner(onRetry: onRetryOffline),
+            ],
+            const SizedBox(height: AppSpacing.xs),
+            Center(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'Order History',
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.rosePrimaryDark,
+                    ),
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Meja #${order.paddedTable}',
-                            style: const TextStyle(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.rosePrimaryDark,
-                            ),
-                          ),
-                          StatusBadge(status: order.status, compact: true),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${order.createdAtLabel} • ${order.paymentMethod}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      const Divider(height: AppSpacing.lg),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            '${order.items.length} menu',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                          CurrencyText(
-                            order.totalPrice,
-                            symbol: 'Rp. ',
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.rosePrimaryDark,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
+                  IconButton(
+                    tooltip: 'Muat ulang riwayat',
+                    onPressed: onRefresh,
+                    icon: const Icon(Icons.refresh_rounded),
                   ),
-                ),
+                ],
               ),
-            );
-          }),
-        ],
+            ),
+            if (errorMessage != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                errorMessage!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: AppColors.cameraAlertRed),
+              ),
+            ],
+            if (isLoading && orders.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(AppSpacing.xl),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (orders.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Text(
+                  errorMessage == null
+                      ? 'Belum ada riwayat pesanan untuk akun ini.'
+                      : 'Riwayat pesanan belum dapat ditampilkan.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.textSecondary),
+                ),
+              )
+            else ...[
+              if (isLoading) const LinearProgressIndicator(minHeight: 2),
+              const SizedBox(height: AppSpacing.md),
+              ...orders.map((order) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                  child: InkWell(
+                    onTap: () => onSelectOrder(order.id),
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      padding: const EdgeInsets.all(AppSpacing.lg),
+                      decoration: BoxDecoration(
+                        color: AppColors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: AppColors.border),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                order.tableNumber > 0
+                                    ? 'Meja #${order.paddedTable}'
+                                    : 'Meja belum ditentukan',
+                                style: const TextStyle(
+                                  fontSize: 15.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.rosePrimaryDark,
+                                ),
+                              ),
+                              StatusBadge(status: order.status, compact: true),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${order.createdAtLabel} • ${order.paymentMethod}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          const Divider(height: AppSpacing.lg),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                '${order.items.length} menu',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              CurrencyText(
+                                order.totalPrice,
+                                symbol: 'Rp. ',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.rosePrimaryDark,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }),
+            ],
+          ],
+        ),
       ),
     );
   }

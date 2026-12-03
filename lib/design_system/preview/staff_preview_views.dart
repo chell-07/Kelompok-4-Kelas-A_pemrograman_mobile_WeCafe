@@ -1,8 +1,294 @@
 import 'package:flutter/material.dart';
+
 import '../app_theme.dart';
 import '../widgets/widgets.dart';
 import 'preview_models.dart';
 import 'shared_preview_widgets.dart';
+
+class AdminDashboardPreview extends StatelessWidget {
+  const AdminDashboardPreview({
+    super.key,
+    required this.orders,
+    required this.isOffline,
+    required this.onOpenCashier,
+    required this.onOpenKitchen,
+    required this.onLogout,
+    required this.onRetryOffline,
+    this.onLongPressLogo,
+  });
+
+  final List<PreviewOrderModel> orders;
+  final bool isOffline;
+  final VoidCallback onOpenCashier;
+  final VoidCallback onOpenKitchen;
+  final VoidCallback onLogout;
+  final VoidCallback onRetryOffline;
+  final VoidCallback? onLongPressLogo;
+
+  @override
+  Widget build(BuildContext context) {
+    final pendingOrders = orders.where((order) => !order.isPaid).length;
+    final kitchenQueue = orders
+        .where((order) => order.isPaid && !order.kitchenCompleted)
+        .length;
+    final completedOrders = orders
+        .where((order) => order.kitchenCompleted)
+        .length;
+    final metricWidth =
+        (MediaQuery.sizeOf(context).width - AppSpacing.lg * 2 - AppSpacing.sm) /
+        2;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.xs,
+        AppSpacing.lg,
+        AppSpacing.xl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          WeCafeHeader(
+            badgeMode: WeCafeHeaderBadgeMode.admin,
+            onLongPressLogo: onLongPressLogo,
+            trailingActions: [
+              IconButton(
+                onPressed: onLogout,
+                icon: const Icon(
+                  Icons.logout_rounded,
+                  color: AppColors.rosePrimaryDark,
+                  size: 21,
+                ),
+                tooltip: 'Keluar Admin Mode',
+              ),
+            ],
+          ),
+          if (isOffline) ...[
+            const SizedBox(height: AppSpacing.sm),
+            OfflineStatusBanner(onRetry: onRetryOffline),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          const Text(
+            'Ringkasan Operasional',
+            style: TextStyle(
+              fontSize: 21,
+              fontWeight: FontWeight.w900,
+              color: AppColors.rosePrimaryDark,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          const Text(
+            'Pantau alur pesanan dan buka ruang kerja tiap tim.',
+            style: TextStyle(fontSize: 13, color: AppColors.slate600),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              _AdminMetricCard(
+                width: metricWidth,
+                label: 'Menunggu Kasir',
+                count: pendingOrders,
+                icon: Icons.receipt_long_rounded,
+              ),
+              _AdminMetricCard(
+                width: metricWidth,
+                label: 'Antrean Dapur',
+                count: kitchenQueue,
+                icon: Icons.soup_kitchen_rounded,
+              ),
+              _AdminMetricCard(
+                width: metricWidth,
+                label: 'Pesanan Selesai',
+                count: completedOrders,
+                icon: Icons.task_alt_rounded,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          const Text(
+            'Ruang Kerja',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
+              color: AppColors.rosePrimaryDark,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _AdminTeamCard(
+            icon: Icons.point_of_sale_rounded,
+            title: 'Kasir',
+            subtitle: 'Verifikasi pembayaran dan lihat rekap harian.',
+            countLabel: '$pendingOrders pesanan perlu diverifikasi',
+            onTap: onOpenCashier,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _AdminTeamCard(
+            icon: Icons.soup_kitchen_rounded,
+            title: 'Kitchen',
+            subtitle: 'Pantau antrean dan progres tiap item pesanan.',
+            countLabel: '$kitchenQueue pesanan dalam antrean',
+            onTap: onOpenKitchen,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Container(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            decoration: BoxDecoration(
+              color: AppColors.blushCard,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: const Text(
+              'Alur layanan: pelanggan membuat pesanan -> kasir memverifikasi '
+              'pembayaran -> kitchen menyiapkan pesanan -> pesanan ditandai '
+              'selesai.',
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.45,
+                fontWeight: FontWeight.w600,
+                color: AppColors.rosePrimaryDark,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AdminMetricCard extends StatelessWidget {
+  const _AdminMetricCard({
+    required this.width,
+    required this.label,
+    required this.count,
+    required this.icon,
+  });
+
+  final double width;
+  final String label;
+  final int count;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 20, color: AppColors.rosePrimaryDark),
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            count.toString(),
+            style: const TextStyle(
+              fontSize: 23,
+              fontWeight: FontWeight.w900,
+              color: AppColors.rosePrimaryDark,
+            ),
+          ),
+          Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: AppColors.slate600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AdminTeamCard extends StatelessWidget {
+  const _AdminTeamCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.countLabel,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String countLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.blushCard,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: const BoxDecoration(
+                  color: AppColors.white,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: AppColors.rosePrimaryDark),
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.rosePrimaryDark,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.slate600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      countLabel,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.roseAccentText,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.arrow_forward_ios_rounded,
+                size: 15,
+                color: AppColors.rosePrimaryDark,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 // ============================================================================
 // 1. Cashier Dashboard (`Cashier Mode.png` #1)
@@ -16,6 +302,7 @@ class CashierDashboardPreview extends StatelessWidget {
     required this.onOpenDailyTotal,
     required this.onLogout,
     required this.onRetryOffline,
+    this.isAdminView = false,
     this.onLongPressLogo,
   });
 
@@ -25,6 +312,7 @@ class CashierDashboardPreview extends StatelessWidget {
   final VoidCallback onOpenDailyTotal;
   final VoidCallback onLogout;
   final VoidCallback onRetryOffline;
+  final bool isAdminView;
   final VoidCallback? onLongPressLogo;
 
   @override
@@ -51,12 +339,16 @@ class CashierDashboardPreview extends StatelessWidget {
                   trailingActions: [
                     IconButton(
                       onPressed: onLogout,
-                      icon: const Icon(
-                        Icons.logout_rounded,
+                      icon: Icon(
+                        isAdminView
+                            ? Icons.arrow_back_rounded
+                            : Icons.logout_rounded,
                         color: AppColors.rosePrimaryDark,
                         size: 21,
                       ),
-                      tooltip: 'Keluar Cashier Mode',
+                      tooltip: isAdminView
+                          ? 'Kembali ke Admin Mode'
+                          : 'Keluar Cashier Mode',
                     ),
                   ],
                 ),
@@ -1220,6 +1512,7 @@ class KitchenDashboardPreview extends StatelessWidget {
     required this.onConfirmKitchenOrderFinish,
     required this.onLogout,
     required this.onRetryOffline,
+    this.isAdminView = false,
     this.onLongPressLogo,
   });
 
@@ -1229,6 +1522,7 @@ class KitchenDashboardPreview extends StatelessWidget {
   final ValueChanged<String> onConfirmKitchenOrderFinish;
   final VoidCallback onLogout;
   final VoidCallback onRetryOffline;
+  final bool isAdminView;
   final VoidCallback? onLongPressLogo;
 
   @override
@@ -1252,12 +1546,14 @@ class KitchenDashboardPreview extends StatelessWidget {
             trailingActions: [
               IconButton(
                 onPressed: onLogout,
-                icon: const Icon(
-                  Icons.logout_rounded,
+                icon: Icon(
+                  isAdminView ? Icons.arrow_back_rounded : Icons.logout_rounded,
                   color: AppColors.rosePrimaryDark,
                   size: 21,
                 ),
-                tooltip: 'Keluar Kitchen Mode',
+                tooltip: isAdminView
+                    ? 'Kembali ke Admin Mode'
+                    : 'Keluar Kitchen Mode',
               ),
             ],
           ),

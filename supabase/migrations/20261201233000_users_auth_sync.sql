@@ -3,7 +3,12 @@ declare
   role_labels text[];
 begin
   if to_regtype('public.user_role') is null then
-    create type public.user_role as enum ('admin', 'customer');
+    create type public.user_role as enum (
+      'admin',
+      'customer',
+      'kasir',
+      'kitchen'
+    );
   end if;
 
   select array_agg(enum_value.enumlabel::text order by enum_value.enumlabel)
@@ -14,9 +19,10 @@ begin
   where enum_schema.nspname = 'public'
     and enum_type.typname = 'user_role';
 
-  if role_labels is distinct from array['admin', 'customer']::text[] then
+  if role_labels is distinct from
+    array['admin', 'customer', 'kasir', 'kitchen']::text[] then
     raise exception
-      'public.user_role must contain exactly admin and customer; found %',
+      'public.user_role must contain admin, customer, kasir, and kitchen; found %',
       role_labels;
   end if;
 end;
@@ -130,37 +136,37 @@ end;
 $$;
 
 alter table public.orders
-  add column if not exists customer_id uuid;
+  add column if not exists user_id uuid;
 
 do $$
 declare
-  customer_id_attribute smallint;
+  user_id_attribute smallint;
 begin
   select attribute.attnum::smallint
-  into customer_id_attribute
+  into user_id_attribute
   from pg_attribute as attribute
   where attribute.attrelid = 'public.orders'::regclass
-    and attribute.attname = 'customer_id'
+    and attribute.attname = 'user_id'
     and not attribute.attisdropped;
 
   if not exists (
     select 1
     from pg_constraint as constraint_row
     where constraint_row.conrelid = 'public.orders'::regclass
-      and constraint_row.confrelid = 'auth.users'::regclass
+      and constraint_row.confrelid = 'public.users'::regclass
       and constraint_row.contype = 'f'
-      and constraint_row.conkey = array[customer_id_attribute]
+      and constraint_row.conkey = array[user_id_attribute]
   ) then
     alter table public.orders
-      add constraint orders_customer_id_auth_users_fkey
-      foreign key (customer_id) references auth.users(id)
+      add constraint orders_user_id_users_fkey
+      foreign key (user_id) references public.users(id)
       on delete set null not valid;
   end if;
 end;
 $$;
 
-create index if not exists orders_customer_id_idx
-  on public.orders(customer_id);
+create index if not exists orders_user_id_idx
+  on public.orders(user_id);
 
 create or replace function public.wecafe_is_admin()
 returns boolean
@@ -319,28 +325,126 @@ create policy tables_read_available
   on public.tables for select to anon, authenticated
   using (status = 'available');
 
+create policy tables_related_orders_select
+  on public.tables for select to authenticated
+  using (
+    exists (
+      select 1
+      from public.orders as order_row
+      where order_row.table_id = tables.id
+    )
+  );
+
 create policy tables_admin_all
   on public.tables for all to authenticated
   using ((select public.wecafe_is_admin()))
   with check ((select public.wecafe_is_admin()));
 
-create policy orders_customer_select
+create policy orders_user_select
   on public.orders for select to authenticated
-  using (customer_id = (select auth.uid()));
+  using (user_id = (select auth.uid()));
+
+create policy orders_staff_select
+  on public.orders for select to authenticated
+  using (
+    exists (
+      select 1
+      from public.users as profile
+      where profile.id = (select auth.uid())
+        and profile.role in (
+          'admin'::public.user_role,
+          'kasir'::public.user_role,
+          'kitchen'::public.user_role
+        )
+    )
+  );
+
+create policy orders_staff_update
+  on public.orders for update to authenticated
+  using (
+    exists (
+      select 1
+      from public.users as profile
+      where profile.id = (select auth.uid())
+        and profile.role in (
+          'admin'::public.user_role,
+          'kasir'::public.user_role,
+          'kitchen'::public.user_role
+        )
+    )
+  )
+  with check (
+    exists (
+      select 1
+      from public.users as profile
+      where profile.id = (select auth.uid())
+        and profile.role in (
+          'admin'::public.user_role,
+          'kasir'::public.user_role,
+          'kitchen'::public.user_role
+        )
+    )
+  );
 
 create policy orders_admin_all
   on public.orders for all to authenticated
   using ((select public.wecafe_is_admin()))
   with check ((select public.wecafe_is_admin()));
 
-create policy order_items_customer_select
+create policy order_items_user_select
   on public.order_items for select to authenticated
   using (
     exists (
       select 1
       from public.orders as order_row
       where order_row.id = order_id
-        and order_row.customer_id = (select auth.uid())
+        and order_row.user_id = (select auth.uid())
+    )
+  );
+
+create policy order_items_staff_select
+  on public.order_items for select to authenticated
+  using (
+    exists (
+      select 1
+      from public.orders as order_row
+      join public.users as profile
+        on profile.id = (select auth.uid())
+      where order_row.id = order_id
+        and profile.role in (
+          'admin'::public.user_role,
+          'kasir'::public.user_role,
+          'kitchen'::public.user_role
+        )
+    )
+  );
+
+create policy order_items_kitchen_update
+  on public.order_items for update to authenticated
+  using (
+    exists (
+      select 1
+      from public.orders as order_row
+      join public.users as profile
+        on profile.id = (select auth.uid())
+      where order_row.id = order_id
+        and profile.role in (
+          'admin'::public.user_role,
+          'kitchen'::public.user_role
+        )
+    )
+  )
+  with check (
+    exists (
+      select 1
+      from public.orders as order_row
+      join public.users as profile
+        on profile.id = (select auth.uid())
+      where order_row.id = order_id
+        and profile.role in (
+          'admin'::public.user_role,
+          'kitchen'::public.user_role
+        )
     )
   );
 
@@ -452,7 +556,7 @@ begin
       using errcode = '22003';
   end if;
 
-  insert into public.orders (table_id, customer_id, total_price, status)
+  insert into public.orders (table_id, user_id, total_price, status)
   values (p_table_id, customer_user_id, order_total::integer, 'pending')
   returning id into new_order_id;
 

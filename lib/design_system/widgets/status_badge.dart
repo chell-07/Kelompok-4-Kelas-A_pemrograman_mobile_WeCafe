@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import '../app_theme.dart';
 
 /// Visual specification resolved for a given order status string.
@@ -71,11 +72,11 @@ class StatusBadge extends StatelessWidget {
         );
       case 'paid':
         return const OrderStatusVisual(
-          label: 'Selesai',
+          label: 'Dibayar',
           backgroundColor: AppColors.statusPaidBg,
           foregroundColor: AppColors.statusPaidText,
           borderColor: AppColors.statusPaidBorder,
-          icon: Icons.check_circle_rounded,
+          icon: Icons.payments_rounded,
         );
       default:
         final trimmed = status.trim();

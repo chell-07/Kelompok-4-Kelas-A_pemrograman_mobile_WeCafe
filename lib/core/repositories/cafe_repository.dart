@@ -1,6 +1,7 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/menu_item.dart';
+import '../models/order_item_model.dart';
 import '../models/order_model.dart';
 
 class CafeRepository {

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lib/core/advance_dart.dart';
-import 'package:lib/core/models/menu_item.dart';
-import 'package:lib/core/models/order_model.dart';
+import 'package:wecafe/core/advance_dart.dart';
+import 'package:wecafe/core/models/menu_item.dart';
+import 'package:wecafe/core/models/order_model.dart';
 
 void main() {
   group('MenuItem', () {

@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' show ClientException;
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -48,6 +50,8 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
   List<PreviewCartItem> _cart = <PreviewCartItem>[];
   String _selectedPaymentMethod = 'Qris';
   bool _isSubmittingOrder = false;
+  bool _isNavigatingBack = false;
+  final Set<String> _notifiedPaymentOrderIds = <String>{};
   final List<PreviewOrderModel> _previewOrders = List<PreviewOrderModel>.from(
     PreviewDummyData.orders,
   );
@@ -114,16 +118,166 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
       );
   }
 
-  void _navigateTo(PreviewScreenTarget target) {
-    if (target == PreviewScreenTarget.orderHistory) {
-      _openOrderHistory();
-      return;
-    }
+  void _navigateTo(PreviewScreenTarget target, {bool isBack = false}) {
+    if (_selectedTarget == target) return;
+    _isNavigatingBack = isBack;
     setState(() => _selectedTarget = target);
   }
 
   void _openOrderHistory() {
-    setState(() => _selectedTarget = PreviewScreenTarget.orderHistory);
+    _navigateTo(PreviewScreenTarget.orderHistory);
+  }
+
+  void _hapticFeedback({bool strong = false}) {
+    final isMobile =
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS;
+    if (!kIsWeb && isMobile) {
+      unawaited(
+        strong
+            ? HapticFeedback.mediumImpact()
+            : HapticFeedback.selectionClick(),
+      );
+    }
+  }
+
+  PreviewScreenTarget? _backTarget() => switch (_selectedTarget) {
+    PreviewScreenTarget.splash => null,
+    PreviewScreenTarget.qrEntry => PreviewScreenTarget.splash,
+    PreviewScreenTarget.auth => PreviewScreenTarget.qrEntry,
+    PreviewScreenTarget.landing => PreviewScreenTarget.qrEntry,
+    PreviewScreenTarget.menuCatalog => PreviewScreenTarget.landing,
+    PreviewScreenTarget.cartSheet => PreviewScreenTarget.menuCatalog,
+    PreviewScreenTarget.payment => PreviewScreenTarget.cartSheet,
+    PreviewScreenTarget.orderStatus => PreviewScreenTarget.landing,
+    PreviewScreenTarget.orderHistory => PreviewScreenTarget.landing,
+    PreviewScreenTarget.cashierOrderDetail ||
+    PreviewScreenTarget.cashierDailyTotal =>
+      PreviewScreenTarget.cashierDashboard,
+    PreviewScreenTarget.adminDashboard ||
+    PreviewScreenTarget.cashierDashboard ||
+    PreviewScreenTarget.kitchenDashboard => PreviewScreenTarget.qrEntry,
+    PreviewScreenTarget.designSystem => PreviewScreenTarget.splash,
+  };
+
+  void _handleCustomerOrderHistoryChanged(
+    AsyncValue<List<CustomerOrderHistoryEntry>>? previous,
+    AsyncValue<List<CustomerOrderHistoryEntry>> next,
+  ) {
+    final previousOrders = previous?.asData?.value;
+    final currentOrders = next.asData?.value;
+    if (previousOrders == null || currentOrders == null) return;
+
+    for (final entry in currentOrders) {
+      if (!entry.order.isPaid ||
+          _notifiedPaymentOrderIds.contains(entry.order.id)) {
+        continue;
+      }
+      final previousEntry = previousOrders
+          .where((candidate) => candidate.order.id == entry.order.id)
+          .firstOrNull;
+      if (previousEntry != null && !previousEntry.order.isPaid) {
+        _notifiedPaymentOrderIds.add(entry.order.id);
+        _showPaymentVerified(entry.order.id);
+        return;
+      }
+    }
+  }
+
+  void _showPaymentVerified(String orderId) {
+    _hapticFeedback(strong: true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      showGeneralDialog<void>(
+        context: context,
+        barrierDismissible: true,
+        barrierLabel: 'Tutup verifikasi pembayaran',
+        barrierColor: Colors.black.withValues(alpha: 0.42),
+        transitionDuration: const Duration(milliseconds: 320),
+        pageBuilder: (dialogContext, _, _) => Center(
+          child: Material(
+            color: Colors.transparent,
+            child: Container(
+              width: MediaQuery.sizeOf(dialogContext).width * 0.86,
+              constraints: const BoxConstraints(maxWidth: 360),
+              padding: const EdgeInsets.all(AppSpacing.xl),
+              decoration: BoxDecoration(
+                color: AppColors.white,
+                borderRadius: BorderRadius.circular(26),
+                border: Border.all(color: AppColors.blushBorder),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.rosePrimaryDark.withValues(alpha: 0.18),
+                    blurRadius: 28,
+                    offset: const Offset(0, 14),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 66,
+                    height: 66,
+                    decoration: const BoxDecoration(
+                      color: AppColors.statusPaidBg,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.verified_rounded,
+                      color: AppColors.kitchenDone,
+                      size: 38,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  const Text(
+                    'Pembayaran Terverifikasi',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.rosePrimaryDark,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'Pesanan #${orderId.substring(0, orderId.length < 8 ? orderId.length : 8)} '
+                    'telah dikonfirmasi oleh kasir.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      height: 1.45,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: const Text('Mengerti'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        transitionBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: ScaleTransition(
+              scale: Tween<double>(begin: 0.94, end: 1).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      );
+    });
   }
 
   PreviewOrderModel _toPreviewOrder(CustomerOrderHistoryEntry entry) {
@@ -259,6 +413,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
       UserRole.cashier => PreviewUserRole.cashier,
       UserRole.kitchen => PreviewUserRole.kitchen,
     };
+    _isNavigatingBack = false;
     setState(() {
       _activeRole = role;
       _loggedInEmail = account.email;
@@ -301,6 +456,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
       _showFeedback('Gagal keluar karena koneksi internet terputus.');
       return;
     }
+    _isNavigatingBack = false;
     setState(() {
       _activeRole = PreviewUserRole.customer;
       _loggedInEmail = null;
@@ -310,6 +466,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
   }
 
   void _setTableAndEnterDashboard(int tableNumber) {
+    _isNavigatingBack = false;
     setState(() {
       _activeRole = PreviewUserRole.customer;
       _tableNumber = tableNumber;
@@ -321,6 +478,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
   }
 
   void _enterWithoutTable() {
+    _isNavigatingBack = false;
     setState(() {
       _activeRole = PreviewUserRole.customer;
       _tableNumber = null;
@@ -336,6 +494,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
       _navigateTo(PreviewScreenTarget.auth);
       return;
     }
+    _isNavigatingBack = false;
     setState(() {
       _isSelectingTable = true;
       _selectedTarget = PreviewScreenTarget.menuCatalog;
@@ -343,6 +502,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
   }
 
   void _selectCustomerTable(CafeTableModel table) {
+    _isNavigatingBack = false;
     setState(() {
       _selectedTableId = table.id;
       _tableNumber = table.tableNumber;
@@ -356,6 +516,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
   }
 
   void _updateCartQuantity(PreviewMenuItem menu, int delta) {
+    if (delta != 0) _hapticFeedback();
     setState(() {
       final index = _cart.indexWhere((item) => item.menu.id == menu.id);
       if (index == -1 && delta > 0) {
@@ -401,6 +562,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
     }
     final method = await showWeCafePaymentMethodDialog(context);
     if (method != null && mounted) {
+      _isNavigatingBack = false;
       setState(() {
         _selectedPaymentMethod = method;
         _selectedTarget = PreviewScreenTarget.payment;
@@ -459,6 +621,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
       );
     } on TableUnavailableException catch (error) {
       if (mounted) {
+        _isNavigatingBack = false;
         setState(() {
           _selectedTableId = null;
           _isSelectingTable = true;
@@ -489,6 +652,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
     bool detailsNeedRefresh = false,
   }) {
     if (!mounted) return;
+    _isNavigatingBack = false;
     setState(() {
       _activeCustomerOrderId = orderId;
       _cart = <PreviewCartItem>[];
@@ -545,6 +709,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
     try {
       await action();
       if (!mounted) return;
+      if (onSuccess != null) _isNavigatingBack = false;
       onSuccess?.call();
       if (successMessage != null) _showFeedback(successMessage);
     } on PostgrestException catch (error) {
@@ -568,7 +733,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
         errorMessage: 'Silakan masuk untuk melihat riwayat pesanan.',
         isOffline: isOffline,
         onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
-        onBack: () => _navigateTo(PreviewScreenTarget.landing),
+        onBack: () => _navigateTo(PreviewScreenTarget.landing, isBack: true),
         onSelectOrder: _openCustomerOrder,
         onRefresh: () async {},
         onRetryOffline: () =>
@@ -588,7 +753,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
         errorMessage: null,
         isOffline: isOffline,
         onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
-        onBack: () => _navigateTo(PreviewScreenTarget.landing),
+        onBack: () => _navigateTo(PreviewScreenTarget.landing, isBack: true),
         onSelectOrder: _openCustomerOrder,
         onRefresh: () async => ref.invalidate(provider),
         onRetryOffline: () {
@@ -604,7 +769,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
         errorMessage: _streamErrorMessage(error),
         isOffline: isOffline,
         onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
-        onBack: () => _navigateTo(PreviewScreenTarget.landing),
+        onBack: () => _navigateTo(PreviewScreenTarget.landing, isBack: true),
         onSelectOrder: _openCustomerOrder,
         onRefresh: () async => ref.invalidate(provider),
         onRetryOffline: () {
@@ -620,7 +785,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
         errorMessage: null,
         isOffline: isOffline,
         onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
-        onBack: () => _navigateTo(PreviewScreenTarget.landing),
+        onBack: () => _navigateTo(PreviewScreenTarget.landing, isBack: true),
         onSelectOrder: _openCustomerOrder,
         onRefresh: () async => ref.invalidate(provider),
         onRetryOffline: () {
@@ -657,7 +822,8 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
             isOffline: isOffline,
             notice: notice,
             onSelectTable: _selectCustomerTable,
-            onBack: () => _navigateTo(PreviewScreenTarget.landing),
+            onBack: () =>
+                _navigateTo(PreviewScreenTarget.landing, isBack: true),
             onRetryOffline: () {
               setState(() => _selectedState = PreviewViewState.normal);
               ref.invalidate(provider);
@@ -778,6 +944,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
   }
 
   void _openCustomerOrder(String orderId) {
+    _isNavigatingBack = false;
     setState(() {
       _activeCustomerOrderId = orderId;
       _selectedTarget = PreviewScreenTarget.orderStatus;
@@ -1066,6 +1233,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
           orders: orders,
           isOffline: isOffline,
           onSelectOrder: (orderId) {
+            _isNavigatingBack = false;
             setState(() {
               _activeCashierOrderId = orderId;
               _selectedTarget = PreviewScreenTarget.cashierOrderDetail;
@@ -1093,7 +1261,8 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
           isOffline: isOffline,
           onSavePaymentStatus: (isPaid) =>
               unawaited(_saveCashierPaymentStatus(order.id, isPaid)),
-          onBack: () => _navigateTo(PreviewScreenTarget.cashierDashboard),
+          onBack: () =>
+              _navigateTo(PreviewScreenTarget.cashierDashboard, isBack: true),
           onOpenDailyTotal: () =>
               _navigateTo(PreviewScreenTarget.cashierDailyTotal),
           onRetryOffline: retry,
@@ -1104,12 +1273,14 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
           orders: orders,
           isOffline: isOffline,
           onSelectOrder: (orderId) {
+            _isNavigatingBack = false;
             setState(() {
               _activeCashierOrderId = orderId;
               _selectedTarget = PreviewScreenTarget.cashierOrderDetail;
             });
           },
-          onBack: () => _navigateTo(PreviewScreenTarget.cashierDashboard),
+          onBack: () =>
+              _navigateTo(PreviewScreenTarget.cashierDashboard, isBack: true),
           onRetryOffline: retry,
           onLongPressLogo: _openHiddenPreviewTools,
         );
@@ -1309,9 +1480,46 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(child: _buildCurrentScreen()),
+    final userId = ref.read(supabaseClientProvider).auth.currentUser?.id;
+    if (userId != null) {
+      ref.listen(
+        customerOrderHistoryProvider(userId),
+        _handleCustomerOrderHistoryChanged,
+      );
+    }
+
+    return PopScope(
+      canPop: _selectedTarget == PreviewScreenTarget.splash,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        final target = _backTarget();
+        if (target != null) _navigateTo(target, isBack: true);
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 380),
+          switchInCurve: Curves.easeInOutCubic,
+          switchOutCurve: Curves.easeInOutCubic,
+          transitionBuilder: (child, animation) {
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeInOutCubic,
+            );
+            return SlideTransition(
+              position: Tween<Offset>(
+                begin: Offset(_isNavigatingBack ? 1 : -1, 0),
+                end: Offset.zero,
+              ).animate(curved),
+              child: FadeTransition(opacity: curved, child: child),
+            );
+          },
+          child: SafeArea(
+            key: ValueKey<PreviewScreenTarget>(_selectedTarget),
+            child: _buildCurrentScreen(),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1323,7 +1531,8 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
           children: [
             WeCafeHeader(
               badgeMode: WeCafeHeaderBadgeMode.none,
-              onBack: () => _navigateTo(PreviewScreenTarget.splash),
+              onBack: () =>
+                  _navigateTo(PreviewScreenTarget.splash, isBack: true),
               onLongPressLogo: _openHiddenPreviewTools,
             ),
             const SizedBox(height: AppSpacing.md),
@@ -1358,6 +1567,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
           icon: Icons.local_cafe_outlined,
           actionLabel: 'Kembali',
           onAction: () {
+            _isNavigatingBack = true;
             setState(() {
               _selectedState = PreviewViewState.normal;
               _selectedTarget = PreviewScreenTarget.qrEntry;
@@ -1408,7 +1618,8 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
           currentRole: _activeRole,
           onAuthenticate: _handleAuthenticate,
           onRegister: _handleRegistration,
-          onBackToEntry: () => _navigateTo(PreviewScreenTarget.qrEntry),
+          onBackToEntry: () =>
+              _navigateTo(PreviewScreenTarget.qrEntry, isBack: true),
           onRetryOffline: () =>
               setState(() => _selectedState = PreviewViewState.normal),
           onLongPressLogo: _openHiddenPreviewTools,
@@ -1440,7 +1651,8 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
           totalPrice: _cartTotalPrice,
           isOffline: isOffline,
           onTapTableBadge: _beginTableSelection,
-          onBackToMenu: () => _navigateTo(PreviewScreenTarget.menuCatalog),
+          onBackToMenu: () =>
+              _navigateTo(PreviewScreenTarget.menuCatalog, isBack: true),
           onUpdateQuantity: _updateCartQuantity,
           onUpdateNotes: _updateCartNotes,
           onPayNow: _handlePayNowPressed,
@@ -1457,7 +1669,8 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
           isOffline: isOffline,
           isSubmitting: _isSubmittingOrder,
           onTapTableBadge: _beginTableSelection,
-          onBackToCart: () => _navigateTo(PreviewScreenTarget.cartSheet),
+          onBackToCart: () =>
+              _navigateTo(PreviewScreenTarget.cartSheet, isBack: true),
           onSwitchMethod: (method) =>
               setState(() => _selectedPaymentMethod = method),
           onConfirmPayment: _confirmCustomerPayment,

@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -65,7 +67,7 @@ Map<String, String>? _parseEmvTlv(String value) {
 // ============================================================================
 // 1. Splash Screen
 // ============================================================================
-class SplashPreview extends StatelessWidget {
+class SplashPreview extends StatefulWidget {
   const SplashPreview({
     super.key,
     required this.onContinue,
@@ -76,41 +78,175 @@ class SplashPreview extends StatelessWidget {
   final VoidCallback? onLongPressLogo;
 
   @override
+  State<SplashPreview> createState() => _SplashPreviewState();
+}
+
+class _SplashPreviewState extends State<SplashPreview>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _progressController;
+  bool _continued = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _progressController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 3400),
+    )..addStatusListener(_handleProgressStatus);
+    _progressController.forward();
+  }
+
+  void _handleProgressStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed) _continue();
+  }
+
+  void _continue() {
+    if (_continued) return;
+    _continued = true;
+    widget.onContinue();
+  }
+
+  @override
+  void dispose() {
+    _progressController
+      ..removeStatusListener(_handleProgressStatus)
+      ..dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: onContinue,
-      child: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xl),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Spacer(),
-              GestureDetector(
-                onLongPress: onLongPressLogo,
-                child: const WeCafeBrandMark(compact: false),
-              ),
-              const Spacer(),
-              SizedBox(
-                width: 190,
-                child: ElevatedButton(
-                  onPressed: onContinue,
-                  child: const Text('Mulai'),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              const Text(
-                'Kampus Teknik Unhas • Gowa',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-            ],
+      onTap: _continue,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFFFF7F8), Color(0xFFF9DDE3), Color(0xFFFFEDEF)],
           ),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              top: 90,
+              right: -55,
+              child: _SplashGlow(color: AppColors.rosePrimary),
+            ),
+            Positioned(
+              bottom: 105,
+              left: -65,
+              child: _SplashGlow(color: AppColors.blushCardStrong),
+            ),
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(30),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                    child: Container(
+                      width: double.infinity,
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xl,
+                        vertical: AppSpacing.xxl,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Colors.white.withValues(alpha: 0.76),
+                            Colors.white.withValues(alpha: 0.42),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(30),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          width: 1.2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.rosePrimaryDark.withValues(
+                              alpha: 0.12,
+                            ),
+                            blurRadius: 32,
+                            offset: const Offset(0, 18),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          GestureDetector(
+                            onLongPress: widget.onLongPressLogo,
+                            child: const WeCafeBrandMark(compact: false),
+                          ),
+                          const SizedBox(height: AppSpacing.xl),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(AppRadius.pill),
+                            child: AnimatedBuilder(
+                              animation: _progressController,
+                              builder: (context, _) => LinearProgressIndicator(
+                                value: _progressController.value,
+                                minHeight: 7,
+                                backgroundColor: AppColors.blushSoft,
+                                valueColor: const AlwaysStoppedAnimation(
+                                  AppColors.rosePrimaryDark,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          const Text(
+                            'Menyiapkan pengalaman terbaik untuk Anda',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.sm),
+                          const Text(
+                            'Kampus Teknik Unhas • Gowa',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SplashGlow extends StatelessWidget {
+  const _SplashGlow({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return ImageFiltered(
+      imageFilter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+      child: Container(
+        width: 190,
+        height: 190,
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.25),
+          shape: BoxShape.circle,
         ),
       ),
     );
@@ -1708,277 +1844,327 @@ class CartAndBillPreview extends StatelessWidget {
           ),
         const WeCafeSectionTitleBar(title: 'Your Order'),
         Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: items.isEmpty
-                ? EmptyErrorView.empty(
-                    title: 'Keranjang Masih Kosong',
-                    message: 'Tambahkan menu favorit Anda terlebih dahulu.',
-                    icon: Icons.shopping_cart_outlined,
-                    actionLabel: 'Lihat Menu',
-                    onAction: onBackToMenu,
-                  )
-                : Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ...items.map((item) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: AppSpacing.md),
-                          child: Container(
-                            padding: const EdgeInsets.all(AppSpacing.md),
+          child: DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.68,
+            minChildSize: 0.4,
+            maxChildSize: 0.96,
+            builder: (context, scrollController) => Container(
+              decoration: BoxDecoration(
+                color: AppColors.blushSurface,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: SingleChildScrollView(
+                controller: scrollController,
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        key: const ValueKey('cart-sheet-handle'),
+                        width: 42,
+                        height: 5,
+                        margin: const EdgeInsets.only(bottom: AppSpacing.lg),
+                        decoration: BoxDecoration(
+                          color: AppColors.blushBorderStrong,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                      ),
+                    ),
+                    if (items.isEmpty)
+                      EmptyErrorView.empty(
+                        title: 'Keranjang Masih Kosong',
+                        message: 'Tambahkan menu favorit Anda terlebih dahulu.',
+                        icon: Icons.shopping_cart_outlined,
+                        actionLabel: 'Lihat Menu',
+                        onAction: onBackToMenu,
+                      )
+                    else
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          ...items.map((item) {
+                            return Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: AppSpacing.md,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.all(AppSpacing.md),
+                                decoration: BoxDecoration(
+                                  color: AppColors.white,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Column(
+                                  children: [
+                                    Row(
+                                      children: [
+                                        WeCafePhotoBox(
+                                          imageUrl: item.menu.imageUrl,
+                                          fallbackIcon: item.menu.icon,
+                                          fallbackBg: item.menu.swatchColor,
+                                          width: 64,
+                                          height: 54,
+                                          borderRadius: BorderRadius.circular(
+                                            12,
+                                          ),
+                                          fallbackIconSize: 26,
+                                        ),
+                                        const SizedBox(width: AppSpacing.md),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                item.menu.name,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 13.5,
+                                                  fontWeight: FontWeight.w800,
+                                                  color:
+                                                      AppColors.rosePrimaryDark,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              CurrencyText(
+                                                item.menu.price,
+                                                symbol: 'Rp. ',
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600,
+                                                  color:
+                                                      AppColors.rosePrimaryDark,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: AppColors.blushBg,
+                                            borderRadius: BorderRadius.circular(
+                                              AppRadius.pill,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              InkWell(
+                                                onTap: () => onUpdateQuantity(
+                                                  item.menu,
+                                                  -1,
+                                                ),
+                                                child: const Icon(
+                                                  Icons.remove_rounded,
+                                                  size: 16,
+                                                  color:
+                                                      AppColors.rosePrimaryDark,
+                                                ),
+                                              ),
+                                              Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                    ),
+                                                child: Text(
+                                                  '${item.quantity}',
+                                                  style: const TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w800,
+                                                    color: AppColors
+                                                        .rosePrimaryDark,
+                                                  ),
+                                                ),
+                                              ),
+                                              InkWell(
+                                                onTap: () => onUpdateQuantity(
+                                                  item.menu,
+                                                  1,
+                                                ),
+                                                child: const Icon(
+                                                  Icons.add_rounded,
+                                                  size: 16,
+                                                  color:
+                                                      AppColors.rosePrimaryDark,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: AppSpacing.sm),
+                                    TextFormField(
+                                      key: ValueKey(
+                                        'cart-note-${item.menu.id}',
+                                      ),
+                                      initialValue: item.notes,
+                                      onChanged: (val) =>
+                                          onUpdateNotes(item.menu.id, val),
+                                      style: const TextStyle(fontSize: 12),
+                                      decoration: InputDecoration(
+                                        hintText:
+                                            'Catatan opsional (mis. Less ice)',
+                                        fillColor: AppColors.blushSurface,
+                                        prefixIcon: const Icon(
+                                          Icons.edit_note_rounded,
+                                          size: 17,
+                                          color: AppColors.rosePrimaryDark,
+                                        ),
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal: 12,
+                                              vertical: 8,
+                                            ),
+                                        enabledBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.md,
+                                          ),
+                                          borderSide: const BorderSide(
+                                            color: AppColors.border,
+                                          ),
+                                        ),
+                                        focusedBorder: OutlineInputBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            AppRadius.md,
+                                          ),
+                                          borderSide: const BorderSide(
+                                            color: AppColors.rosePrimaryDark,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }),
+                          const SizedBox(height: AppSpacing.xs),
+                          Container(
+                            padding: const EdgeInsets.all(AppSpacing.lg),
                             decoration: BoxDecoration(
                               color: AppColors.white,
-                              borderRadius: BorderRadius.circular(18),
+                              borderRadius: BorderRadius.circular(20),
                               border: Border.all(color: AppColors.border),
                             ),
                             child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  children: [
-                                    WeCafePhotoBox(
-                                      imageUrl: item.menu.imageUrl,
-                                      fallbackIcon: item.menu.icon,
-                                      fallbackBg: item.menu.swatchColor,
-                                      width: 64,
-                                      height: 54,
-                                      borderRadius: BorderRadius.circular(12),
-                                      fallbackIconSize: 26,
-                                    ),
-                                    const SizedBox(width: AppSpacing.md),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
+                                const Text(
+                                  'Your Bill',
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w900,
+                                    color: AppColors.rosePrimaryDark,
+                                  ),
+                                ),
+                                const SizedBox(height: AppSpacing.md),
+                                ...items.map((item) {
+                                  final lineTotal =
+                                      item.menu.price * item.quantity;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 8),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          flex: 4,
+                                          child: Text(
                                             item.menu.name,
-                                            maxLines: 1,
+                                            maxLines: 2,
                                             overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 13.5,
-                                              fontWeight: FontWeight.w800,
-                                              color: AppColors.rosePrimaryDark,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          CurrencyText(
-                                            item.menu.price,
-                                            symbol: 'Rp. ',
                                             style: const TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w600,
                                               color: AppColors.rosePrimaryDark,
                                             ),
                                           ),
-                                        ],
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 4,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: AppColors.blushBg,
-                                        borderRadius: BorderRadius.circular(
-                                          AppRadius.pill,
                                         ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          InkWell(
-                                            onTap: () =>
-                                                onUpdateQuantity(item.menu, -1),
-                                            child: const Icon(
-                                              Icons.remove_rounded,
-                                              size: 16,
+                                        SizedBox(
+                                          width: 38,
+                                          child: Text(
+                                            '${item.quantity}pcs',
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
                                               color: AppColors.rosePrimaryDark,
                                             ),
                                           ),
-                                          Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                            ),
-                                            child: Text(
-                                              '${item.quantity}',
-                                              style: const TextStyle(
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w800,
-                                                color:
-                                                    AppColors.rosePrimaryDark,
-                                              ),
-                                            ),
-                                          ),
-                                          InkWell(
-                                            onTap: () =>
-                                                onUpdateQuantity(item.menu, 1),
-                                            child: const Icon(
-                                              Icons.add_rounded,
-                                              size: 16,
+                                        ),
+                                        Expanded(
+                                          flex: 2,
+                                          child: Text(
+                                            '*${CurrencyText.format(item.menu.price, symbol: '')}',
+                                            textAlign: TextAlign.right,
+                                            style: const TextStyle(
+                                              fontSize: 11.5,
                                               color: AppColors.rosePrimaryDark,
                                             ),
                                           ),
-                                        ],
-                                      ),
+                                        ),
+                                        Expanded(
+                                          flex: 3,
+                                          child: CurrencyText(
+                                            lineTotal,
+                                            symbol: 'Rp. ',
+                                            textAlign: TextAlign.right,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w700,
+                                              color: AppColors.rosePrimaryDark,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
+                                  );
+                                }),
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 8),
+                                  child: Divider(
+                                    color: AppColors.cameraAlertRed,
+                                    thickness: 1.5,
+                                  ),
                                 ),
-                                const SizedBox(height: AppSpacing.sm),
-                                TextFormField(
-                                  key: ValueKey('cart-note-${item.menu.id}'),
-                                  initialValue: item.notes,
-                                  onChanged: (val) =>
-                                      onUpdateNotes(item.menu.id, val),
-                                  style: const TextStyle(fontSize: 12),
-                                  decoration: InputDecoration(
-                                    hintText:
-                                        'Catatan opsional (mis. Less ice)',
-                                    fillColor: AppColors.blushSurface,
-                                    prefixIcon: const Icon(
-                                      Icons.edit_note_rounded,
-                                      size: 17,
-                                      color: AppColors.rosePrimaryDark,
-                                    ),
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 8,
-                                    ),
-                                    enabledBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.md,
-                                      ),
-                                      borderSide: const BorderSide(
-                                        color: AppColors.border,
-                                      ),
-                                    ),
-                                    focusedBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadius.md,
-                                      ),
-                                      borderSide: const BorderSide(
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    const Text(
+                                      'TOTAL',
+                                      style: TextStyle(
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w900,
                                         color: AppColors.rosePrimaryDark,
                                       ),
                                     ),
-                                  ),
+                                    CurrencyText(
+                                      totalPrice,
+                                      symbol: 'Rp.',
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w900,
+                                        color: AppColors.rosePrimaryDark,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ],
                             ),
                           ),
-                        );
-                      }),
-                      const SizedBox(height: AppSpacing.xs),
-                      Container(
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        decoration: BoxDecoration(
-                          color: AppColors.white,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Your Bill',
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w900,
-                                color: AppColors.rosePrimaryDark,
-                              ),
-                            ),
-                            const SizedBox(height: AppSpacing.md),
-                            ...items.map((item) {
-                              final lineTotal = item.menu.price * item.quantity;
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      flex: 4,
-                                      child: Text(
-                                        item.menu.name,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.rosePrimaryDark,
-                                        ),
-                                      ),
-                                    ),
-                                    SizedBox(
-                                      width: 38,
-                                      child: Text(
-                                        '${item.quantity}pcs',
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          fontSize: 11.5,
-                                          color: AppColors.rosePrimaryDark,
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      flex: 2,
-                                      child: Text(
-                                        '*${CurrencyText.format(item.menu.price, symbol: '')}',
-                                        textAlign: TextAlign.right,
-                                        style: const TextStyle(
-                                          fontSize: 11.5,
-                                          color: AppColors.rosePrimaryDark,
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      flex: 3,
-                                      child: CurrencyText(
-                                        lineTotal,
-                                        symbol: 'Rp. ',
-                                        textAlign: TextAlign.right,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.rosePrimaryDark,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            }),
-                            const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 8),
-                              child: Divider(
-                                color: AppColors.cameraAlertRed,
-                                thickness: 1.5,
-                              ),
-                            ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text(
-                                  'TOTAL',
-                                  style: TextStyle(
-                                    fontSize: 13.5,
-                                    fontWeight: FontWeight.w900,
-                                    color: AppColors.rosePrimaryDark,
-                                  ),
-                                ),
-                                CurrencyText(
-                                  totalPrice,
-                                  symbol: 'Rp.',
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w900,
-                                    color: AppColors.rosePrimaryDark,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
         if (items.isNotEmpty)

@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:wecafe/design_system/preview/staff_preview_views.dart';
 
 void main() {
-  testWidgets('admin dashboard opens cashier and kitchen workspaces', (
+  testWidgets('admin dashboard opens staff workspaces and table QR generator', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(360, 800);
@@ -13,6 +13,7 @@ void main() {
 
     var cashierOpened = false;
     var kitchenOpened = false;
+    var tableQrGeneratorOpened = false;
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
@@ -21,6 +22,7 @@ void main() {
             isOffline: false,
             onOpenCashier: () => cashierOpened = true,
             onOpenKitchen: () => kitchenOpened = true,
+            onOpenTableQrGenerator: () => tableQrGeneratorOpened = true,
             onLogout: () {},
             onRetryOffline: () {},
           ),
@@ -37,5 +39,10 @@ void main() {
     await tester.tap(find.text('Kitchen'));
     await tester.pump();
     expect(kitchenOpened, isTrue);
+
+    await tester.ensureVisible(find.text('QR Meja'));
+    await tester.tap(find.text('QR Meja'));
+    await tester.pump();
+    expect(tableQrGeneratorOpened, isTrue);
   });
 }

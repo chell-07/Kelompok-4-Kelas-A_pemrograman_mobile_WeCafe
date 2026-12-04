@@ -12,6 +12,7 @@ import '../core/models/cafe_account.dart';
 import '../core/models/cafe_table_model.dart';
 import '../core/models/order_item_model.dart';
 import '../core/models/order_model.dart';
+import '../core/models/table_qr_payload.dart';
 import '../core/providers/backend_providers.dart';
 import '../core/repositories/cafe_auth_repository.dart';
 import '../core/repositories/cafe_repository.dart';
@@ -20,6 +21,7 @@ import 'preview/customer_preview_views.dart';
 import 'preview/preview_models.dart';
 import 'preview/shared_preview_widgets.dart';
 import 'preview/staff_preview_views.dart';
+import 'preview/table_qr_generator_preview.dart';
 import 'widgets/widgets.dart';
 
 export 'preview/preview_models.dart';
@@ -106,6 +108,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
   }
 
   void _showFeedback(String message) {
+    if (!mounted) return;
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (messenger == null) return;
     messenger
@@ -146,6 +149,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
     PreviewScreenTarget.qrEntry => PreviewScreenTarget.splash,
     PreviewScreenTarget.auth => PreviewScreenTarget.qrEntry,
     PreviewScreenTarget.landing => PreviewScreenTarget.qrEntry,
+    PreviewScreenTarget.tableQrGenerator => PreviewScreenTarget.adminDashboard,
     PreviewScreenTarget.menuCatalog => PreviewScreenTarget.landing,
     PreviewScreenTarget.cartSheet => PreviewScreenTarget.menuCatalog,
     PreviewScreenTarget.payment => PreviewScreenTarget.cartSheet,
@@ -465,16 +469,18 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
     _showFeedback('Berhasil keluar');
   }
 
-  void _setTableAndEnterDashboard(int tableNumber) {
+  void _setTableAndEnterDashboard(TableQrPayload table) {
     _isNavigatingBack = false;
     setState(() {
       _activeRole = PreviewUserRole.customer;
-      _tableNumber = tableNumber;
-      _selectedTableId = null;
+      _tableNumber = table.tableNumber;
+      _selectedTableId = table.tableId;
       _isSelectingTable = false;
       _selectedTarget = PreviewScreenTarget.landing;
     });
-    _showFeedback('Meja #${tableNumber.toString().padLeft(2, '0')} dipilih');
+    _showFeedback(
+      'Meja #${table.tableNumber.toString().padLeft(2, '0')} dipilih',
+    );
   }
 
   void _enterWithoutTable() {
@@ -512,7 +518,51 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
   }
 
   void _handleOrderHerePressed() {
-    _beginTableSelection();
+    if (ref.read(supabaseClientProvider).auth.currentUser == null ||
+        _selectedTableId == null ||
+        _tableNumber == null) {
+      _beginTableSelection();
+      return;
+    }
+
+    unawaited(_openScannedTableMenu());
+  }
+
+  Future<void> _openScannedTableMenu() async {
+    final tableId = _selectedTableId;
+    final tableNumber = _tableNumber;
+    if (tableId == null || tableNumber == null) return;
+
+    try {
+      final availableTableId = await ref
+          .read(cafeRepositoryProvider)
+          .fetchAvailableTableId(tableNumber: tableNumber);
+      if (availableTableId != tableId) {
+        throw TableUnavailableException(tableNumber);
+      }
+      if (!mounted) return;
+      _isNavigatingBack = false;
+      setState(() {
+        _isSelectingTable = false;
+        _selectedTarget = PreviewScreenTarget.menuCatalog;
+      });
+    } on TableUnavailableException catch (error) {
+      if (mounted) {
+        _isNavigatingBack = false;
+        setState(() {
+          _selectedTableId = null;
+          _isSelectingTable = true;
+          _selectedTarget = PreviewScreenTarget.menuCatalog;
+        });
+      }
+      _showFeedback(error.toString());
+    } on PostgrestException catch (error) {
+      _showFeedback('Gagal memeriksa meja: ${error.message}');
+    } on ClientException {
+      _showFeedback('Gagal memeriksa meja: periksa koneksi internet.');
+    } on TimeoutException {
+      _showFeedback('Gagal memeriksa meja: server tidak merespons.');
+    }
   }
 
   void _updateCartQuantity(PreviewMenuItem menu, int delta) {
@@ -1052,6 +1102,45 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
       );
     }
 
+    if (target == PreviewScreenTarget.tableQrGenerator) {
+      if (_activeRole != PreviewUserRole.admin) {
+        return _staffStateWrapper(
+          target: target,
+          child: EmptyErrorView.error(
+            title: 'Akses ditolak',
+            message: 'Generator QR meja hanya tersedia untuk admin.',
+            onAction: () =>
+                _navigateTo(PreviewScreenTarget.adminDashboard, isBack: true),
+          ),
+        );
+      }
+
+      return ref
+          .watch(cafeTablesProvider)
+          .when(
+            data: (tables) => TableQrGeneratorPreview(
+              tables: tables,
+              isOffline: isOffline,
+              onBack: () =>
+                  _navigateTo(PreviewScreenTarget.adminDashboard, isBack: true),
+              onRetry: () => ref.invalidate(cafeTablesProvider),
+              onLongPressLogo: _openHiddenPreviewTools,
+            ),
+            error: (error, _) => _staffStateWrapper(
+              target: target,
+              child: EmptyErrorView.error(
+                title: 'Gagal memuat data meja',
+                message: _streamErrorMessage(error),
+                onAction: () => ref.invalidate(cafeTablesProvider),
+              ),
+            ),
+            loading: () => _staffStateWrapper(
+              target: target,
+              child: const OrderListSkeleton(itemCount: 3),
+            ),
+          );
+    }
+
     final provider = staffOrdersProvider(userId);
     final tablesState = ref.watch(cafeTablesProvider);
     return ref
@@ -1224,6 +1313,8 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
               _navigateTo(PreviewScreenTarget.cashierDashboard),
           onOpenKitchen: () =>
               _navigateTo(PreviewScreenTarget.kitchenDashboard),
+          onOpenTableQrGenerator: () =>
+              _navigateTo(PreviewScreenTarget.tableQrGenerator),
           onLogout: _logoutToEntry,
           onRetryOffline: retry,
           onLongPressLogo: _openHiddenPreviewTools,
@@ -1310,6 +1401,8 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
           isAdminView: isAdminView,
           onLongPressLogo: _openHiddenPreviewTools,
         );
+      case PreviewScreenTarget.tableQrGenerator:
+        return const SizedBox.shrink();
       case PreviewScreenTarget.splash:
       case PreviewScreenTarget.qrEntry:
       case PreviewScreenTarget.auth:
@@ -1632,6 +1725,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
           onTapTableBadge: () => _navigateTo(PreviewScreenTarget.qrEntry),
           onOpenAuth: () => _navigateTo(PreviewScreenTarget.auth),
           onOpenHistory: _openOrderHistory,
+          onLogout: () => unawaited(_logoutToEntry()),
           onOpenMaps: () => _showFeedback(
             'Membuka Google Maps: ${PreviewCafeLocation.shortLocation} (${PreviewCafeLocation.coordinatesLabel})',
           ),
@@ -1684,6 +1778,8 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
         return _buildCustomerOrderHistoryScreen(isOffline: isOffline);
       case PreviewScreenTarget.adminDashboard:
         return _buildStaffRoute(target: _selectedTarget, isOffline: isOffline);
+      case PreviewScreenTarget.tableQrGenerator:
+        return _buildStaffRoute(target: _selectedTarget, isOffline: isOffline);
       case PreviewScreenTarget.cashierDashboard:
         return _buildStaffRoute(target: _selectedTarget, isOffline: isOffline);
       case PreviewScreenTarget.cashierOrderDetail:
@@ -1707,6 +1803,7 @@ class _UiPreviewGalleryState extends ConsumerState<UiPreviewGallery> {
       case PreviewScreenTarget.cashierDailyTotal:
       case PreviewScreenTarget.kitchenDashboard:
       case PreviewScreenTarget.adminDashboard:
+      case PreviewScreenTarget.tableQrGenerator:
         return const OrderListSkeleton(itemCount: 3);
       case PreviewScreenTarget.splash:
       case PreviewScreenTarget.qrEntry:
@@ -1760,6 +1857,7 @@ class _StatePreviewWrapper extends StatelessWidget {
       PreviewScreenTarget.cashierDailyTotal => WeCafeHeaderBadgeMode.cashier,
       PreviewScreenTarget.kitchenDashboard => WeCafeHeaderBadgeMode.kitchen,
       PreviewScreenTarget.adminDashboard => WeCafeHeaderBadgeMode.admin,
+      PreviewScreenTarget.tableQrGenerator => WeCafeHeaderBadgeMode.admin,
       PreviewScreenTarget.splash ||
       PreviewScreenTarget.qrEntry ||
       PreviewScreenTarget.auth => WeCafeHeaderBadgeMode.none,

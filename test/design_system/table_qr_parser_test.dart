@@ -1,10 +1,51 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:wecafe/core/models/table_qr_payload.dart';
 import 'package:wecafe/design_system/preview/customer_preview_views.dart';
 
 void main() {
   group('parseTableNumberFromQr', () {
     test('parses a positive table number and trims whitespace', () {
       expect(parseTableNumberFromQr(' 23 '), 23);
+    });
+
+    test('parses a structured table QR and preserves its table ID', () {
+      final payload = TableQrPayload.tryParse(
+        '{"app":"resto_order","table_id":1,"table_number":5}',
+      );
+
+      expect(payload?.tableId, 1);
+      expect(payload?.tableNumber, 5);
+      expect(
+        TableQrPayload(tableId: 1, tableNumber: 5).toQrValue(),
+        '{"app":"resto_order","table_id":1,"table_number":5}',
+      );
+      expect(
+        parseTableNumberFromQr(
+          '{"app":"resto_order","table_id":1,"table_number":5}',
+        ),
+        5,
+      );
+    });
+
+    test('rejects invalid structured table QR values', () {
+      expect(
+        TableQrPayload.tryParse(
+          '{"app":"other","table_id":1,"table_number":5}',
+        ),
+        isNull,
+      );
+      expect(
+        TableQrPayload.tryParse(
+          '{"app":"resto_order","table_id":0,"table_number":5}',
+        ),
+        isNull,
+      );
+      expect(
+        TableQrPayload.tryParse(
+          '{"app":"resto_order","table_id":1,"table_number":0}',
+        ),
+        isNull,
+      );
     });
 
     test('rejects non-numeric and non-positive values', () {

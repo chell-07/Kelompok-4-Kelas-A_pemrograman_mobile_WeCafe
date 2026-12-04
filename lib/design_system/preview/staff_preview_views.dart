@@ -12,6 +12,7 @@ class AdminDashboardPreview extends StatelessWidget {
     required this.isOffline,
     required this.onOpenCashier,
     required this.onOpenKitchen,
+    required this.onOpenTableQrGenerator,
     required this.onLogout,
     required this.onRetryOffline,
     this.onLongPressLogo,
@@ -21,6 +22,7 @@ class AdminDashboardPreview extends StatelessWidget {
   final bool isOffline;
   final VoidCallback onOpenCashier;
   final VoidCallback onOpenKitchen;
+  final VoidCallback onOpenTableQrGenerator;
   final VoidCallback onLogout;
   final VoidCallback onRetryOffline;
   final VoidCallback? onLongPressLogo;
@@ -130,6 +132,14 @@ class AdminDashboardPreview extends StatelessWidget {
             subtitle: 'Pantau antrean dan progres tiap item pesanan.',
             countLabel: '$kitchenQueue pesanan dalam antrean',
             onTap: onOpenKitchen,
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          _AdminTeamCard(
+            icon: Icons.qr_code_2_rounded,
+            title: 'QR Meja',
+            subtitle: 'Buat dan ekspor QR untuk setiap meja.',
+            countLabel: 'QR berisi ID dan nomor meja',
+            onTap: onOpenTableQrGenerator,
           ),
           const SizedBox(height: AppSpacing.lg),
           Container(

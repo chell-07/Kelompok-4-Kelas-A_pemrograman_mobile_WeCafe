@@ -32,6 +32,7 @@ enum PreviewScreenTarget {
   auth('Login Email'),
   landing('Dashboard Info'),
   adminDashboard('Admin Dashboard'),
+  tableQrGenerator('QR Meja'),
   menuCatalog('Menu'),
   cartSheet('Your Order'),
   payment('Payment'),

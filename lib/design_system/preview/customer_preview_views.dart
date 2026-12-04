@@ -4,14 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../../core/models/cafe_table_model.dart';
+import '../../core/models/table_qr_payload.dart';
 import '../app_theme.dart';
 import '../widgets/widgets.dart';
 import 'preview_models.dart';
 import 'shared_preview_widgets.dart';
 
 int? parseTableNumberFromQr(String value) {
-  final tableNumber = int.tryParse(value.trim());
-  return tableNumber != null && tableNumber > 0 ? tableNumber : null;
+  return TableQrPayload.tryParse(value)?.tableNumber;
 }
 
 bool isQrisPaymentPayload(String value) {
@@ -268,7 +268,7 @@ class QrEntryPreview extends StatefulWidget {
   });
 
   final bool isOffline;
-  final ValueChanged<int> onScanTable;
+  final ValueChanged<TableQrPayload> onScanTable;
   final VoidCallback onEnterWithoutTable;
   final VoidCallback onOpenLoginWithEmail;
   final VoidCallback onRetryOffline;
@@ -296,15 +296,14 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
       return;
     }
     setState(() => _tableError = null);
-    widget.onScanTable(parsed);
+    widget.onScanTable(TableQrPayload(tableNumber: parsed));
   }
 
   bool _handleTableQr(String rawValue) {
-    final tableNumber = parseTableNumberFromQr(rawValue);
-    if (tableNumber == null) {
+    final payload = TableQrPayload.tryParse(rawValue);
+    if (payload == null) {
       setState(() {
-        _tableError =
-            'QR tidak valid. Kode harus berisi nomor meja, misalnya 23.';
+        _tableError = 'QR tidak valid. Gunakan nomor meja atau QR meja WeCafe.';
       });
       return false;
     }
@@ -313,7 +312,7 @@ class _QrEntryPreviewState extends State<QrEntryPreview> {
       _isScanning = false;
       _tableError = null;
     });
-    widget.onScanTable(tableNumber);
+    widget.onScanTable(payload);
     return true;
   }
 
@@ -967,6 +966,7 @@ class LandingDashboardPreview extends StatelessWidget {
     required this.onTapTableBadge,
     required this.onOpenAuth,
     required this.onOpenHistory,
+    required this.onLogout,
     required this.onOpenMaps,
     required this.onWriteReview,
     required this.onOrderHere,
@@ -980,6 +980,7 @@ class LandingDashboardPreview extends StatelessWidget {
   final VoidCallback onTapTableBadge;
   final VoidCallback onOpenAuth;
   final VoidCallback onOpenHistory;
+  final VoidCallback onLogout;
   final VoidCallback onOpenMaps;
   final VoidCallback onWriteReview;
   final VoidCallback onOrderHere;
@@ -1007,26 +1008,11 @@ class LandingDashboardPreview extends StatelessWidget {
                   onTapBadge: onTapTableBadge,
                   onLongPressLogo: onLongPressLogo,
                   trailingActions: [
-                    if (tableNumber != null)
-                      IconButton(
-                        onPressed: onOpenHistory,
-                        icon: const Icon(
-                          Icons.receipt_long_rounded,
-                          color: AppColors.rosePrimaryDark,
-                          size: 21,
-                        ),
-                        tooltip: 'Riwayat Pesanan',
-                      ),
-                    IconButton(
-                      onPressed: onOpenAuth,
-                      icon: Icon(
-                        loggedInEmail != null
-                            ? Icons.person_rounded
-                            : Icons.person_outline_rounded,
-                        color: AppColors.rosePrimaryDark,
-                        size: 22,
-                      ),
-                      tooltip: loggedInEmail ?? 'Login with email',
+                    CustomerProfileMenuButton(
+                      loggedInEmail: loggedInEmail,
+                      onOpenAuth: onOpenAuth,
+                      onOpenHistory: onOpenHistory,
+                      onLogout: onLogout,
                     ),
                   ],
                 ),
@@ -1216,6 +1202,108 @@ class LandingDashboardPreview extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class CustomerProfileMenuButton extends StatelessWidget {
+  const CustomerProfileMenuButton({
+    super.key,
+    required this.loggedInEmail,
+    required this.onOpenAuth,
+    required this.onOpenHistory,
+    required this.onLogout,
+  });
+
+  final String? loggedInEmail;
+  final VoidCallback onOpenAuth;
+  final VoidCallback onOpenHistory;
+  final VoidCallback onLogout;
+
+  void _showProfileMenu(BuildContext context) {
+    showGeneralDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Tutup menu profil',
+      barrierColor: Colors.black.withValues(alpha: 0.12),
+      transitionDuration: const Duration(milliseconds: 280),
+      pageBuilder: (dialogContext, _, _) => SafeArea(
+        child: Align(
+          alignment: Alignment.topRight,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 68, right: AppSpacing.md),
+            child: Material(
+              color: AppColors.white,
+              elevation: 12,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: AppColors.blushBorder),
+              ),
+              child: SizedBox(
+                width: 220,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ListTile(
+                      leading: const Icon(
+                        Icons.receipt_long_rounded,
+                        color: AppColors.rosePrimaryDark,
+                      ),
+                      title: const Text('Histori'),
+                      onTap: () {
+                        Navigator.of(dialogContext).pop();
+                        onOpenHistory();
+                      },
+                    ),
+                    const Divider(height: 1, color: AppColors.blushBorder),
+                    ListTile(
+                      leading: const Icon(
+                        Icons.logout_rounded,
+                        color: AppColors.rosePrimaryDark,
+                      ),
+                      title: const Text('Log out'),
+                      onTap: () {
+                        Navigator.of(dialogContext).pop();
+                        onLogout();
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+      transitionBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOutCubic,
+        );
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(1, 0),
+            end: Offset.zero,
+          ).animate(curved),
+          child: FadeTransition(opacity: curved, child: child),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: loggedInEmail == null
+          ? onOpenAuth
+          : () => _showProfileMenu(context),
+      icon: Icon(
+        loggedInEmail != null
+            ? Icons.person_rounded
+            : Icons.person_outline_rounded,
+        color: AppColors.rosePrimaryDark,
+        size: 22,
+      ),
+      tooltip: loggedInEmail ?? 'Login with email',
     );
   }
 }
